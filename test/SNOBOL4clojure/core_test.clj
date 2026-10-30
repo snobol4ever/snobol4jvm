@@ -7157,3 +7157,18 @@
                    "END\n"))
       (is (= "ABORT() 22\nAPPLY 22\nthe pattern ABORT ends the match\nPATTERN\n" (with-out-str (-main (.getPath f)))))
       (finally (.delete f)))))
+
+;; SPITBOL has no function ASCII: ASCII('A') and APPLY('ASCII', 'A') are 22 undefined function, and the code of a character is ORD's. The engine's ASCII
+;; returned the code. Expected output is sbl -bf's.
+(deftest ascii-is-no-function-the-code-is-ords
+  (let [f (java.io.File/createTempFile "gen" ".sno")]
+    (try
+      (spit f (str "        &ERRLIMIT = 100\n"
+                   "        X = ASCII('A')               :S(A1)\n"
+                   "        OUTPUT = 'ASCII ' &ERRTYPE\n"
+                   "A1      X = APPLY('ASCII', 'A')      :S(A2)\n"
+                   "        OUTPUT = 'APPLY ' &ERRTYPE\n"
+                   "A2      OUTPUT = ORD('A') ' ' ORD('z') ' ' ORD(' ') ' ' DATATYPE(ORD('A'))\n"
+                   "END\n"))
+      (is (= "ASCII 22\nAPPLY 22\n65 122 32 INTEGER\n" (with-out-str (-main (.getPath f)))))
+      (finally (.delete f)))))

@@ -557,7 +557,6 @@
     table   (apply SNOBOL4clojure.env/TABLE args)
     ARRAY   (apply SNOBOL4clojure.env/ARRAY args)
     array   (apply SNOBOL4clojure.env/ARRAY args)
-    ASCII   (ASCII  (first args))
     REMDR   (REMDR  (first args) (second args))
     ;; TRACE / STOPTR register and remove traces in trace.clj.
     TRACE   (let [[nm ty lbl f] args] (trace! nm (or ty "VALUE") lbl f) ε)
@@ -598,7 +597,7 @@
     INTEGER (integer-predicate (first args))
     ;; SPITBOL has no function REAL (the data type is spelled in DATATYPE and CONVERT), and BAL and FAIL are pattern variables only: a call of one is "22 undefined
     ;; function" (sbl -bf, and env/$$fn for the names core defines; a DATA field may be named REAL). ABORT is a pattern variable only, as BAL and FAIL are.
-    ;; ASCII, STRING and CONJ, which sbl lacks too, stay.
+    ;; The code of a character is ORD's, as sbl -bf spells it (ASCII is 22). STRING and CONJ, which sbl lacks too, stay.
     STRING  (STRING  (first args))
     SIZE    (SIZE   (first args))
     TRIM    (TRIM   (first args))

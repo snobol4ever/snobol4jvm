@@ -393,13 +393,13 @@
   (prog "        I = SIZE(42)" "end")
   (is (clojure.core/= 2 ($$ 'I))))  ; "42" has 2 chars
 
-;; ASCII / CHAR
-(deftest micro_t1_ascii_a
-  (prog "        I = ASCII('a')" "end")
+;; ORD / CHAR (SPITBOL spells the code of a character ORD; ASCII is 22, sbl -bf)
+(deftest micro_t1_ord_a
+  (prog "        I = ORD('a')" "end")
   (is (clojure.core/= 97 ($$ 'I))))
 
-(deftest micro_t1_ascii_A
-  (prog "        I = ASCII('A')" "end")
+(deftest micro_t1_ord_A
+  (prog "        I = ORD('A')" "end")
   (is (clojure.core/= 65 ($$ 'I))))
 
 (deftest micro_t1_char_65
@@ -410,9 +410,9 @@
   (prog "        S = CHAR(97)" "end")
   (is (clojure.core/= "a" ($$ 'S))))
 
-(deftest micro_t1_ascii_char_roundtrip
+(deftest micro_t1_ord_char_roundtrip
   (prog
-    "        I = ASCII('Z')"
+    "        I = ORD('Z')"
     "        S = CHAR(I)"
     "end")
   (is (clojure.core/= "Z" ($$ 'S))))
