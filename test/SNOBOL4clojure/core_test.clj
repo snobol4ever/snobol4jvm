@@ -7140,3 +7140,20 @@
                     "execution time msec  -\nREGENERATIONS        -\nmemory used (bytes)  -\nmemory left (bytes)  -\n\n")
                (fatal-figures out))))
       (finally (.delete f)))))
+
+;; SPITBOL has no function ABORT: ABORT() and APPLY('ABORT') are 22 undefined function, and ABORT stays the pattern that ends the match. The engine's call
+;; ABORT() returned the pattern. Expected output is sbl -bf's.
+(deftest abort-is-a-pattern-and-no-function
+  (let [f (java.io.File/createTempFile "gen" ".sno")]
+    (try
+      (spit f (str "        &ERRLIMIT = 100\n"
+                   "        X = ABORT()                  :S(A1)\n"
+                   "        OUTPUT = 'ABORT() ' &ERRTYPE\n"
+                   "A1      X = APPLY('ABORT')           :S(A2)\n"
+                   "        OUTPUT = 'APPLY ' &ERRTYPE\n"
+                   "A2      'abc' ? ('x' | ABORT | 'a')  :S(A3)\n"
+                   "        OUTPUT = 'the pattern ABORT ends the match'\n"
+                   "A3      OUTPUT = DATATYPE(ABORT)\n"
+                   "END\n"))
+      (is (= "ABORT() 22\nAPPLY 22\nthe pattern ABORT ends the match\nPATTERN\n" (with-out-str (-main (.getPath f)))))
+      (finally (.delete f)))))

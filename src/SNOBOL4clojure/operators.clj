@@ -283,7 +283,6 @@
     ;; FENCE holds (sbl -bf: 'ABC' FENCE() 'B' succeeds, 'ABC' FENCE 'B' fails)
     FENCE   (FENCE (if (seq args) (first args) ε))
     ARBNO   (ARBNO  (first args))
-    ABORT   ABORT
     CONJ    (CONJ   (first args) (second args))
     EQ      (EQ     (first args) (second args))
     NE      (NE     (first args) (second args))
@@ -598,7 +597,8 @@
     TAN     (TAN    (first args))
     INTEGER (integer-predicate (first args))
     ;; SPITBOL has no function REAL (the data type is spelled in DATATYPE and CONVERT), and BAL and FAIL are pattern variables only: a call of one is "22 undefined
-    ;; function" (sbl -bf, and env/$$fn for the names core defines; a DATA field may be named REAL). ABORT(), ASCII, STRING and CONJ, which sbl lacks too, stay.
+    ;; function" (sbl -bf, and env/$$fn for the names core defines; a DATA field may be named REAL). ABORT is a pattern variable only, as BAL and FAIL are.
+    ;; ASCII, STRING and CONJ, which sbl lacks too, stay.
     STRING  (STRING  (first args))
     SIZE    (SIZE   (first args))
     TRIM    (TRIM   (first args))

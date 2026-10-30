@@ -106,13 +106,14 @@
   (is (clojure.core/= "x" ($$ 'R))))
 
 ;; ── ABORT ─────────────────────────────────────────────────────────────────────
-;; ABORT: always fails and cuts the entire match (no backtrack retry).
+;; ABORT: always fails and cuts the entire match (no backtrack retry). ABORT is the pattern variable; SPITBOL has no function ABORT, so ABORT() is
+;; "22 undefined function" (sbl -bf).
 
 (deftest abort-in-alt-cuts-match
   "ABORT in right branch of ALT causes entire match to fail."
   (prog
     "        S = 'hello'"
-    "        S ('he' | ABORT()) . R  :S(HIT)F(MISS)"
+    "        S ('he' | ABORT) . R  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
     "MISS    OK = 'miss'"
     "END")
@@ -124,7 +125,7 @@
   "ABORT as sole pattern fails immediately."
   (prog
     "        S = 'hello'"
-    "        S ABORT()  :S(HIT)F(MISS)"
+    "        S ABORT  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
     "MISS    OK = 'miss'"
     "END")
