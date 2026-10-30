@@ -597,8 +597,8 @@
     INTEGER (integer-predicate (first args))
     ;; SPITBOL has no function REAL (the data type is spelled in DATATYPE and CONVERT), and BAL and FAIL are pattern variables only: a call of one is "22 undefined
     ;; function" (sbl -bf, and env/$$fn for the names core defines; a DATA field may be named REAL). ABORT is a pattern variable only, as BAL and FAIL are.
-    ;; The code of a character is ORD's, as sbl -bf spells it (ASCII is 22). STRING and CONJ, which sbl lacks too, stay.
-    STRING  (STRING  (first args))
+    ;; The code of a character is ORD's and a value's string CONVERT(X, 'STRING'), as sbl -bf spells them (ASCII and STRING are 22). CONJ, which sbl lacks too,
+    ;; stays.
     SIZE    (SIZE   (first args))
     TRIM    (TRIM   (first args))
     DUPL    (DUPL   (first args) (second args))

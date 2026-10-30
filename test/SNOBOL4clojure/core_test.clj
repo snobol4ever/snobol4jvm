@@ -7172,3 +7172,18 @@
                    "END\n"))
       (is (= "ASCII 22\nAPPLY 22\n65 122 32 INTEGER\n" (with-out-str (-main (.getPath f)))))
       (finally (.delete f)))))
+
+;; SPITBOL has no function STRING: STRING(42) and APPLY('STRING', 42) are 22 undefined function, and a value's string is CONVERT(X, 'STRING'). The engine's
+;; STRING returned the string. Expected output is sbl -bf's.
+(deftest string-is-no-function-a-string-is-converts
+  (let [f (java.io.File/createTempFile "gen" ".sno")]
+    (try
+      (spit f (str "        &ERRLIMIT = 100\n"
+                   "        X = STRING(42)               :S(A1)\n"
+                   "        OUTPUT = 'STRING ' &ERRTYPE\n"
+                   "A1      X = APPLY('STRING', 42)      :S(A2)\n"
+                   "        OUTPUT = 'APPLY ' &ERRTYPE\n"
+                   "A2      OUTPUT = CONVERT(42, 'STRING') ' ' CONVERT('hi', 'STRING') ' ' CONVERT(3.14, 'STRING') ' ' DATATYPE(CONVERT(42, 'STRING'))\n"
+                   "END\n"))
+      (is (= "STRING 22\nAPPLY 22\n42 hi 3.14 STRING\n" (with-out-str (-main (.getPath f)))))
+      (finally (.delete f)))))

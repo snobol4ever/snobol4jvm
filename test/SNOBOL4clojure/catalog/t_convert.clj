@@ -200,18 +200,18 @@
 )
 
 (deftest worm_string_from_int
-  "STRING(42) => '42'"
+  "CONVERT(42, 'STRING') => '42'"
   (prog
-    "        R = STRING(42)"
+    "        R = CONVERT(42, 'STRING')"
     "end"
   )
     (is (= "42" ($$ (quote R))))
 )
 
 (deftest worm_string_from_real
-  "STRING(3.14) => '3.14'"
+  "CONVERT(3.14, 'STRING') => '3.14'"
   (prog
-    "        R = STRING(3.14)"
+    "        R = CONVERT(3.14, 'STRING')"
     "end"
   )
     (is (= "3.14" ($$ (quote R))))

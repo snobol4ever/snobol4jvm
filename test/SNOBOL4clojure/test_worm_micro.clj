@@ -375,12 +375,13 @@
   (prog "        I = INTEGER(7)" "end")
   (is (clojure.core/= "" ($$ 'I))))
 
+;; A value's string is CONVERT(X, 'STRING'); SPITBOL has no function STRING (22, sbl -bf)
 (deftest micro_t1_string_from_int
-  (prog "        S = STRING(42)" "end")
+  (prog "        S = CONVERT(42, 'STRING')" "end")
   (is (clojure.core/= "42" ($$ 'S))))
 
 (deftest micro_t1_string_from_str
-  (prog "        S = STRING('hi')" "end")
+  (prog "        S = CONVERT('hi', 'STRING')" "end")
   (is (clojure.core/= "hi" ($$ 'S))))
 
 (deftest micro_t1_coerce_str_arith
