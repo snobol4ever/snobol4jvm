@@ -21,14 +21,15 @@
   (is true))
 
 (deftest diag-conj
+  ;; SPITBOL has no CONJ: the call is 22, trapped under &ERRLIMIT, and the statement fails (sbl -bf)
   (prog
+    "        &ERRLIMIT = 1"
     "        S = 'hello'"
     "        S CONJ(LEN(5), ANY('h')) . R  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
-    "MISS    OK = 'miss'"
+    "MISS    OK = 'miss ' &ERRTYPE"
     "END")
-  (println "CONJ result OK=" ($$ 'OK) "R=" ($$ 'R))
-  (is true))
+  (is (clojure.core/= "miss 22" ($$ 'OK))))
 
 (deftest diag-bal
   (prog
@@ -59,15 +60,15 @@
   (is true))
 
 (deftest diag-conj2
-  ;; CONJ: both P and Q must match SAME span — try same-span patterns
+  ;; SPITBOL has no CONJ: the call is 22, trapped under &ERRLIMIT, and the statement fails (sbl -bf)
   (prog
+    "        &ERRLIMIT = 1"
     "        S = 'hello'"
     "        S CONJ(LEN(5), SPAN('helo')) . R  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
-    "MISS    OK = 'miss'"
+    "MISS    OK = 'miss ' &ERRTYPE"
     "END")
-  (println "CONJ same-span: OK=" ($$ 'OK) "R=" ($$ 'R))
-  (is true))
+  (is (clojure.core/= "miss 22" ($$ 'OK))))
 
 (deftest diag-arbno-ir
   (let [ast (SNOBOL4clojure.grammar/parse-statement "        S ARBNO('ab') . R 'XY'")

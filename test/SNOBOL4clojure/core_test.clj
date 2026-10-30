@@ -7187,3 +7187,20 @@
                    "END\n"))
       (is (= "STRING 22\nAPPLY 22\n42 hi 3.14 STRING\n" (with-out-str (-main (.getPath f)))))
       (finally (.delete f)))))
+
+;; SPITBOL has no pattern conjunction: CONJ(P, Q), APPLY('CONJ', P, Q) and CONJ in a match are 22 undefined function. The engine's CONJ built a pattern
+;; that matched both from one cursor position (the Clojure library's patterns/CONJ still builds it). Expected output is sbl -bf's.
+(deftest conj-is-no-function
+  (let [f (java.io.File/createTempFile "gen" ".sno")]
+    (try
+      (spit f (str "        &ERRLIMIT = 100\n"
+                   "        X = CONJ(LEN(1), 'a')        :S(A1)\n"
+                   "        OUTPUT = 'CONJ ' &ERRTYPE\n"
+                   "A1      X = APPLY('CONJ', LEN(1), 'a') :S(A2)\n"
+                   "        OUTPUT = 'APPLY ' &ERRTYPE\n"
+                   "A2      'abc' ? CONJ(LEN(1), 'a')    :S(A3)\n"
+                   "        OUTPUT = 'match ' &ERRTYPE\n"
+                   "A3      OUTPUT = 'end'\n"
+                   "END\n"))
+      (is (= "CONJ 22\nAPPLY 22\nmatch 22\nend\n" (with-out-str (-main (.getPath f)))))
+      (finally (.delete f)))))

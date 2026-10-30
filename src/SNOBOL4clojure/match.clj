@@ -532,7 +532,9 @@
         ;;
         ;; CONJ is NOT in SPITBOL, CSNOBOL4, or standard SNOBOL4 — it is a
         ;; SNOBOL4clojure extension.  No reference source exists; semantics are
-        ;; defined here by design decision.
+        ;; defined here by design decision.  Only the Clojure library builds it
+        ;; (patterns/CONJ): a program's CONJ(P, Q) is 22 undefined function, as
+        ;; sbl -bf says.
         CONJ!
         (case action
           :proceed

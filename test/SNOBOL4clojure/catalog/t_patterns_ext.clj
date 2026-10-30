@@ -1,6 +1,6 @@
 (ns SNOBOL4clojure.catalog.t-patterns-ext
   "Sprint 18A3 — Extended pattern catalog.
-   Covers: BREAKX, FENCE, ABORT, ARBNO, CURSOR(@), CONJ (MATCH &), BAL.
+   Covers: BREAKX, FENCE, ABORT, ARBNO, CURSOR(@), CONJ (no SPITBOL function: 22), BAL.
    Shape A: atomic (single match/assign), budget 2000ms.
    Shape B: bounded iteration, budget 2000ms, documented bound.
    All tests use prog string-based runner for full pipeline coverage."
@@ -215,30 +215,31 @@
   ;; 'hello' len=5; RPOS(2) at pos 3; LEN(2) captures 'lo'.
   (is (clojure.core/= "lo" ($$ 'R))))
 
-;; ── CONJ (& — pattern conjunction / sequential anchor) ────────────────────────
-;; P & Q in SNOBOL4clojure uses the CONJ constructor.
-;; Semantics: P matches the WHOLE subject, Q matches the WHOLE subject.
-;; Both must succeed for the conjunction to succeed.
+;; ── CONJ ──────────────────────────────────────────────────────────────────────
+;; SPITBOL has no pattern conjunction: CONJ(P, Q) is "22 undefined function" whatever its arguments, trapped under &ERRLIMIT, so the statement
+;; fails (sbl -bf). The engine's CONJ matched both P and Q from one cursor position.
 
-(deftest conj-both-succeed
-  "CONJ(LEN(5), SPAN('helo')) — both match span [0,5] of 'hello' — succeeds."
+(deftest conj-is-no-function
+  "CONJ(LEN(5), SPAN('helo')) is 22, so the statement fails."
   (prog
+    "        &ERRLIMIT = 1"
     "        S = 'hello'"
     "        S CONJ(LEN(5), SPAN('helo')) . R  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
-    "MISS    OK = 'miss'"
+    "MISS    OK = 'miss ' &ERRTYPE"
     "END")
-  (is (clojure.core/= "hit" ($$ 'OK))))
+  (is (clojure.core/= "miss 22" ($$ 'OK))))
 
-(deftest conj-second-fails
-  "CONJ(LEN(5), ANY('z')) — second fails — whole CONJ fails."
+(deftest conj-is-no-function-whatever-its-arguments
+  "CONJ(LEN(5), ANY('z')) is 22 too, so the statement fails."
   (prog
+    "        &ERRLIMIT = 1"
     "        S = 'hello'"
     "        S CONJ(LEN(5), ANY('z')) . R  :S(HIT)F(MISS)"
     "HIT     OK = 'hit'  :(END)"
-    "MISS    OK = 'miss'"
+    "MISS    OK = 'miss ' &ERRTYPE"
     "END")
-  (is (clojure.core/= "miss" ($$ 'OK))))
+  (is (clojure.core/= "miss 22" ($$ 'OK))))
 
 ;; ── BAL ───────────────────────────────────────────────────────────────────────
 ;; BAL: matches a balanced-parentheses expression.

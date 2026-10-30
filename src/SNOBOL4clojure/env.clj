@@ -496,8 +496,8 @@
 
 ;; What a name calls: the program's own variable or, failing that, the engine's built-in of that name (a function among them). INVOKE resolves a call with it.
 ;; The engine's own names that are no SPITBOL function are not built-ins here, so a call of one is "22 undefined function" (sbl -bf, APPLY of each: the pattern
-;; variables ABORT ARB BAL FAIL REM SUCCEED; ASCII BOL EOL NAME NSPAN REAL STRING; FULLMATCH GLOBALS INVOKE MATCH RUN SEARCH).
-(def ^:private no-function '#{ABORT ARB BAL FAIL REM SUCCEED ASCII BOL EOL NAME NSPAN REAL STRING FULLMATCH GLOBALS INVOKE MATCH RUN SEARCH})
+;; variables ABORT ARB BAL FAIL REM SUCCEED; ASCII BOL CONJ EOL NAME NSPAN REAL STRING; FULLMATCH GLOBALS INVOKE MATCH RUN SEARCH).
+(def ^:private no-function '#{ABORT ARB BAL FAIL REM SUCCEED ASCII BOL CONJ EOL NAME NSPAN REAL STRING FULLMATCH GLOBALS INVOKE MATCH RUN SEARCH})
 (declare $$)
 (defn $$fn [N]
   (let [sym (symbol (name N))]
