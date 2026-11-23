@@ -3243,7 +3243,7 @@
                                                       (let [
                                                             [_ nm gap] (re-find #"^([A-Za-z0-9][A-Za-z0-9._]*)([ \t]*)" e-op)
                                                             col (clojure.core/+ (inc (count (str e-kw e-sp))) (if (and nm (contains? NOS (keyword nm))) (count (str nm gap)) 0))]
-                                                          (swap! <DIAGNOSTICS> conj [pline 215 col NO])
+                                                          (swap! <DIAGNOSTICS> conj [pline (if (re-find #"^(?:'[^']*|\"[^\"]*)$" e-op) 232 215) col NO])
                                                           e-kw)
                                                       stmt)
                                               last? (and (not code-text?) (empty? (rest stmts)) (not (re-find #"\n[ \t]*\z" (string/replace (str S) #"\n\z" ""))))
