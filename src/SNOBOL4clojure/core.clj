@@ -3240,7 +3240,11 @@
                                               stmt
                                                   (if
                                                       (and e-op (not (and (re-matches #"[A-Za-z0-9][A-Za-z0-9._]*" e-op) (contains? NOS (keyword e-op)))))
-                                                      (do (swap! <DIAGNOSTICS> conj [pline 215 (inc (count (str e-kw e-sp))) NO]) e-kw)
+                                                      (let [
+                                                            [_ nm gap] (re-find #"^([A-Za-z0-9][A-Za-z0-9._]*)([ \t]*)" e-op)
+                                                            col (clojure.core/+ (inc (count (str e-kw e-sp))) (if (and nm (contains? NOS (keyword nm))) (count (str nm gap)) 0))]
+                                                          (swap! <DIAGNOSTICS> conj [pline 215 col NO])
+                                                          e-kw)
                                                       stmt)
                                               last? (and (not code-text?) (empty? (rest stmts)) (not (re-find #"\n[ \t]*\z" (string/replace (str S) #"\n\z" ""))))
                                               jam (when stuck (stuck-syntax-error stmt (empty? (rest stmts))))
