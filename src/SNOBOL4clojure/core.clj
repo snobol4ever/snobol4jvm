@@ -2848,7 +2848,7 @@
                               dup? (or (seen kind) (and (clojure.core/= kind :G) (seq seen)) (seen :G))
                               closer (case o \( \) \< \> \[ \])
                               k (skip-blanks s (inc j))
-                              _ (when (clojure.core/= (char-at s k) closer) (fail! (if dup? 218 212) k))
+                              _ (when (clojure.core/= (char-at s k) closer) (fail! (if dup? 218 212) (if (or dup? (not= o \()) k :none)))
                               k
                                   (try
                                       (expression s k {:closer closer :goto true})
