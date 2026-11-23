@@ -1583,7 +1583,10 @@
         (cond
             (nil? c) (fail-eos! 221 i)
             (and (operator-char? c) (let [d (char-at s (inc i))] (or (nil? d) (blank? d) (#{\) \] \> \, \: \;} d))))
-                (cond (clojure.core/= \, (char-at s (inc i))) (fail! 221 (inc i)) (and (pos? i) (#{\( \[ \< \,} (char-at s (dec i)))) (fail! 233 i) :else (fail! 221 i))
+                (cond
+                    (clojure.core/= \, (char-at s (inc i))) (fail! 221 (inc i))
+                    (and (pos? i) (let [p (char-at s (dec i))] (or (#{\( \[ \< \,} p) (operator-char? p)))) (fail! 233 i)
+                    :else (fail! 221 i))
             (#{\. \&} c)
                 (let [d (char-at s (inc i))]
                     (cond
