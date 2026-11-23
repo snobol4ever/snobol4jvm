@@ -2979,6 +2979,8 @@
             (clojure.core/= c \,) [:comma i (inc i)]
             :else [:other i (inc i)])))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- illegal-card-char? [c] (let [n (int c)] (or (and (< n 32) (not= n 9)) (>= n 128) (contains? #{\\ \_ \` \{ \}} c))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- card-error
     [^String s & [starts]]
     (when-not
@@ -3022,6 +3024,7 @@
                                                         "NOEX" (reset! <CARD-NOEXEC> true)
                                                         "EXEC" (reset! <CARD-NOEXEC> false)
                                                         nil)
+                                                    (let [j (skip-blanks s e) c (char-at s j)] (when (and c (illegal-card-char? c)) (fail! 230 j)))
                                                     (when-let [j (more e)] (recur j)))))))))))
                 nil)
             (catch clojure.lang.ExceptionInfo x (when-let [n (::error (ex-data x))] [n (inc (long (::at (ex-data x))))])))))
