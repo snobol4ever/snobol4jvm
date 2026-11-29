@@ -2095,7 +2095,15 @@
 (def <OBJNO> (atom 0))
 (defn next-serial! [] (swap! <OBJNO> inc))
 (defn- new-table ([size] (new-table size ε)) ([size dflt] (atom {} :meta {:order (atom {}) :size size :serial (next-serial!) :dflt dflt})))
-(defn- table-size [n] (let [k (num n)] (cond (and (integer? k) (pos? k)) k (and (double? k) (pos? k)) (long k) :else 11)))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- table-size
+    [n]
+    (if
+        (or (nil? n) (clojure.core/= "" n))
+        11
+        (let [k (integer-of n)]
+            (cond (nil? k) (throw (ex-info (error-message 195) {:snobol/error 195})) (or (neg? k) (> k 16777216)) (throw (ex-info (error-message 196) {:snobol/error 196})) (pos? k) k :else 11))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn TABLE ([] (new-table 11)) ([n] (new-table (table-size n))) ([n _x] (new-table (table-size n))) ([n _x d] (new-table (table-size n) (if (nil? d) ε d))))
 (defn TABLE ([] (new-table 11)) ([n] (new-table (table-size n))) ([n _x] (new-table (table-size n))) ([n _x d] (new-table (table-size n) (if (nil? d) ε d))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
