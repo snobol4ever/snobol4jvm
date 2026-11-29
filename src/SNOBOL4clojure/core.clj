@@ -3711,8 +3711,12 @@
                         (or (nil? u) (clojure.core/= "" u)) (throw (ex-info (error-message 97) {:snobol/error 97}))
                         (nil? (get @<CHANNELS> (channel-key u))) (throw (ex-info (error-message 98) {:snobol/error 98}))
                         :else (close-channel! (channel-key u))))
-            DETACH (let [v (unit-name! (first args) 87) sym (cond (symbol? v) v (instance? NAME v) (symbol (str (.n ^NAME v))) :else (symbol (str v)))] (do (swap! <CHANNELS> dissoc sym) ε))
-            REWIND (rewind-channel! (unit-name! (first args) 172))
+            DETACH
+                (let [
+                      v (if (null-arg? (first args)) (throw (ex-info (error-message 87) {:snobol/error 87})) (unit-name! (first args) 87))
+                      sym (cond (symbol? v) v (instance? NAME v) (symbol (str (.n ^NAME v))) :else (symbol (str v)))]
+                    (do (swap! <CHANNELS> dissoc sym) ε))
+            REWIND (let [u (unit-name! (first args) 172)] (if (null-arg? u) (throw (ex-info (error-message 173) {:snobol/error 173})) (rewind-channel! u)))
             EXIT (apply-builtin EXIT args)
             CODE
                 (let [src (str (first args)) compile-f (ns-resolve 'SNOBOL4clojure.core 'CODE-block)]
