@@ -3679,7 +3679,11 @@
                                   (and n (pos? n)) (if (clojure.core/= n 1) (fn [a] (INVOKE old-sym a)) (fn [a b] (INVOKE old-sym a b)))
                                   (re-matches #"[A-Za-z][A-Za-z0-9_.]*" old-name) (fn [& a] (apply INVOKE old-sym (vec a)))
                                   :else (fn [& _] (throw (ex-info "undefined function called" {:snobol/error 22})))))]
-                    (if (and n (pos? n)) (swap! <FUNS> assoc (opsyn-key (if (and (clojure.core/= 2 n) (#{"^" "!"} new-name)) "**" new-name) n) old-fn) (swap! <FUNS> assoc new-name old-fn))
+                    (if
+                        (and n (pos? n))
+                        (doseq [k (if (and (clojure.core/= 1 n) (#{"^" "!"} new-name)) ["^" "!"] [(if (and (clojure.core/= 2 n) (#{"^" "!"} new-name)) "**" new-name)])]
+                            (swap! <FUNS> assoc (opsyn-key k n) old-fn))
+                        (swap! <FUNS> assoc new-name old-fn))
                     ε)
             LOAD
                 (let [p (sstr (nth args 0 "")) lp (clojure.string/index-of p "(") e #(throw (ex-info (error-message %) {:snobol/error %}))]
