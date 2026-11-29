@@ -3222,7 +3222,7 @@
               _ (reset! <DIAGNOSTICS> (:diagnostics (meta raw-stmts)))
               _ (reset! <CARD-LISTING> false)
               _ (reset! <CARD-NOEXEC> false)
-              _ (reset! <SOURCE> {:text expanded :stmts raw-stmts :cards cards})]
+              _ (reset! <SOURCE> {:text expanded :stmts raw-stmts :cards cards :tail (max 0 (dec (count (re-find #"\n*\z" (str S)))))})]
             (let [
                   src-lines (string/split (str expanded) #"\n")
                   placed (atom {})
@@ -4483,9 +4483,21 @@
 (defn write-listing!
     [file]
     (let [
-          {:keys [text stmts cards crash swallowed]} @<SOURCE>
-          lines (cond->> (string/split (str text) #"\n") crash (take crash))
-          starts (statement-numbers stmts (or swallowed #{}))
+          {:keys [text stmts cards crash swallowed tail]} @<SOURCE>
+          no-end (and (nil? (@<STNO> :END)) (nil? (@<STNO> :end)))
+          lines
+              (cond
+                  crash (take crash (string/split (str text) #"\n"))
+                  no-end
+                      (let [v (vec (concat (string/split (str text) #"\n") (repeat (or tail 0) "")))]
+                          (if
+                              (pos? (long (or tail 0)))
+                              (butlast v)
+                              (let [[prev pend] (take-last 2 (cons nil stmts)) n (count v)]
+                                  (take (if (or (some #(>= (long (first %)) n) @<DIAGNOSTICS>) (and pend (clojure.core/= 3 (count prev)) (clojure.core/= n (second pend)))) n (dec n)) v))))
+                  :else (string/split (str text) #"\n"))
+          tails (when no-end (let [c (count (string/split (str text) #"\n"))] (for [j (range (or tail 0))] [:blank (clojure.core/+ c 1 j)])))
+          starts (statement-numbers (into (vec stmts) tails) (or swallowed #{}))
           errs (group-by first @<DIAGNOSTICS>)
           fold false
           card (fn [^String l nm] (re-find (re-pattern (str (when fold "(?i)") "^-" nm "(?:\\s|,|;|$)")) l))
