@@ -437,6 +437,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private error-text (into {} (for [[n m] error-messages] [n (clojure.string/lower-case m)])))
 (defn error-message [n] (error-text n))
+(defn- unit-name! [u n] (if (or (nil? u) (string? u) (number? u) (char? u) (symbol? u) (instance? NAME u)) u (throw (ex-info (error-message n) {:snobol/error n}))))
 (def <CHANNELS> (atom {}))
 (def ^:dynamic *file-dir* nil)
 (defn- channel-file ^java.io.File [^String file-str] (let [f (java.io.File. file-str)] (if (and *file-dir* (not (.isAbsolute f))) (java.io.File. (str *file-dir*) file-str) f)))
@@ -447,6 +448,7 @@
     ([unit offset] (SET unit offset nil))
     ([unit offset whence]
         (let [
+              _ (unit-name! unit 291)
               fail (fn [n] (throw (ex-info (error-message n) {:snobol/error n})))
               int-of (fn [x] (cond (or (nil? x) (clojure.core/= "" x)) 0 (integer? x) x (string? x) (let [t (clojure.string/trim x)] (when (re-matches #"[+-]?\d+" t) (Long/parseLong t)))))
               _ (when (or (nil? unit) (clojure.core/= "" unit)) (fail 292))
@@ -3645,9 +3647,9 @@
             COLLECT
                 (do (System/gc) (let [free (clojure.core/- (quot (.maxMemory (Runtime/getRuntime)) 8) (storage-words)) want (num (first args))] (when-not (and (integer? want) (> want free)) free)))
             CLEAR (clear-vars! (first args))
-            BACKSPACE (apply-builtin BACKSPACE args)
+            BACKSPACE (do (unit-name! (first args) 316) (apply-builtin BACKSPACE args))
             EJECT
-                (let [u (first args)]
+                (let [u (unit-name! (first args) 92)]
                     (if
                         (or (nil? u) (clojure.core/= ε u))
                         (do (print "\f") (flush) ε)
@@ -3704,13 +3706,13 @@
             INPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 113 114) (io-named! (open-input-channel! (channel-variable name-arg) unit filename) name-arg 115))
             OUTPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 157 158) (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159))
             ENDFILE
-                (let [u (first args)]
+                (let [u (unit-name! (first args) 96)]
                     (cond
                         (or (nil? u) (clojure.core/= "" u)) (throw (ex-info (error-message 97) {:snobol/error 97}))
                         (nil? (get @<CHANNELS> (channel-key u))) (throw (ex-info (error-message 98) {:snobol/error 98}))
                         :else (close-channel! (channel-key u))))
-            DETACH (let [v (first args) sym (cond (symbol? v) v (instance? NAME v) (symbol (str (.n ^NAME v))) :else (symbol (str v)))] (do (swap! <CHANNELS> dissoc sym) ε))
-            REWIND (rewind-channel! (first args))
+            DETACH (let [v (unit-name! (first args) 87) sym (cond (symbol? v) v (instance? NAME v) (symbol (str (.n ^NAME v))) :else (symbol (str v)))] (do (swap! <CHANNELS> dissoc sym) ε))
+            REWIND (rewind-channel! (unit-name! (first args) 172))
             EXIT (apply-builtin EXIT args)
             CODE
                 (let [src (str (first args)) compile-f (ns-resolve 'SNOBOL4clojure.core 'CODE-block)]
