@@ -2156,6 +2156,13 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn TRACE [] nil)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- trace-name!
+    [name kinds]
+    (let [nm (name-string name) f (@<FUNS> nm)]
+        (when
+            (and (seq nm) (or (and (some #{:call :return} kinds) (not (and f (not (:data (meta f)))))) (and (some #{:label} kinds) (not (@<STNO> (keyword nm))))))
+            (throw (ex-info "trace first argument is not appropriate name" {:snobol/error 198})))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn trace-kinds
     [type]
     (case
@@ -3688,7 +3695,7 @@
             TABLE (apply-builtin TABLE args)
             ARRAY (apply-builtin ARRAY args)
             REMDR (REMDR (first args) (second args))
-            TRACE (let [[nm ty lbl f] args] (trace! nm (or ty "VALUE") lbl f) ε)
+            TRACE (let [[nm ty lbl f] args] (trace-name! nm (trace-kinds (or ty "VALUE"))) (trace! nm (or ty "VALUE") lbl f) ε)
             STOPTR (let [[nm ty] args] (stoptr! nm (or ty "VALUE")) ε)
             COLLECT
                 (do (System/gc) (let [free (clojure.core/- (quot (.maxMemory (Runtime/getRuntime)) 8) (storage-words)) want (num (first args))] (when-not (and (integer? want) (> want free)) free)))
