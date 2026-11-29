@@ -2608,7 +2608,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn DATA [S] (when-let [form (DATA! S)] (when-let [[t fs] (parse-data-spec S)] (note-names! (cons t fs))) (eval form) ε))
 (defn CHAR [n] (let [n (int-arg n 281)] (if (<= 0 n 255) (str (char n)) (throw (ex-info "char argument not in range" {:snobol/error 282})))))
-(defn ORD [s] (let [t (sstr s)] (when (seq t) (long (int (first t))))))
+(defn ORD [s] (let [t (gtstg s 333)] (when (seq t) (long (int (first t))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn SUBSTR
     [s i n]
