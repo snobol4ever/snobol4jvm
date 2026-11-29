@@ -3684,7 +3684,7 @@
             CONVERT
                 (let [[x t] args]
                     (if
-                        (clojure.core/= "EXPRESSION" (clojure.string/upper-case (str t)))
+                        (clojure.core/= "EXPRESSION" (if (zero? (long @&CASE)) (str t) (clojure.string/upper-case (str t))))
                         (cond (deferred? x) x (string? x) (when-not (ends-in-mark? x) (when-some [ir (compile-expression x)] (expression-of ir))) (number? x) (expression-of x) :else (CONVERT x t))
                         (CONVERT x t)))
             COPY (COPY (first args))
