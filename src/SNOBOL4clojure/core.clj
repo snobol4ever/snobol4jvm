@@ -4480,6 +4480,8 @@
                 (recur (rest ss) (inc i) n starts))
             starts)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- column-eight [^String l] (string/replace (if (> (count l) 7) (subs l 7) "") #"[ \t]+\z" ""))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn write-listing!
     [file]
     (let [
@@ -4528,8 +4530,8 @@
                                                     (card c "NOPRINT") (swap! st assoc :print false)
                                                     (card c "SINGLE") (swap! st assoc :double false)
                                                     (card c "DOUBLE") (swap! st assoc :double true)
-                                                    (card c "TITLE") (swap! st assoc :title (string/replace (subs c 6) #"\A[ \t]+|[ \t]+\z" "") :subtitle "" :pending true)
-                                                    (card c "STITL") (swap! st assoc :subtitle (string/replace (subs c 6) #"\A[ \t]+|[ \t]+\z" "") :pending true)
+                                                    (card c "TITLE") (swap! st assoc :title (column-eight l) :subtitle "" :pending true)
+                                                    (card c "STITL") (swap! st assoc :subtitle (column-eight l) :pending true)
                                                     (card c "EJECT") (when (:on @st) (when-not (open! st) (new-page! st)))
                                                     (card c "SPACE")
                                                         (when
