@@ -2975,6 +2975,11 @@
                                         (cond
                                             (and cont? (clojure.core/= \* (.charAt s 0)))
                                                 (recur (inc i) (StringBuilder.) (conj stmts [s sl]) false false (inc i) (inc line) (inc line) (conj diags [(inc line) 214]))
+                                            (and cont? (or in-sq in-dq))
+                                                (let [[j k]
+                                                          (loop [j next-i k 0]
+                                                              (if (and (< j n) (#{\+ \.} (.charAt chars j))) (let [e (string/index-of chars "\n" j)] (recur (if e (inc (long e)) n) (inc k))) [j k]))]
+                                                    (recur j (StringBuilder.) (conj stmts [s sl]) false false j (clojure.core/+ line 1 k) (clojure.core/+ line 1 k) diags))
                                             cont? (recur (clojure.core/+ i 2) (.append cur \space) stmts false false (inc i) (inc line) sl diags)
                                             :else (recur (inc i) (StringBuilder.) (conj stmts [s sl]) false false (inc i) (inc line) (inc line) diags))
                                         (let [blank? (blank-line? ls i) tail? (and (pos? (.length cur)) (clojure.core/= i (dec n)) (not (string/ends-with? (str src) "\n")))]
