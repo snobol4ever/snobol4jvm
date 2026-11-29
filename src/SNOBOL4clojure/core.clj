@@ -2612,7 +2612,10 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn field-fn
     [f]
-    (fn ([inst] (let [i (int (field-slot f inst))] (aget ^objects (.fields ^DataObj inst) i))) ([inst v] (let [i (int (field-slot f inst))] (aset ^objects (.fields ^DataObj inst) i v) v))))
+    (fn
+        ([] (field-slot f ε))
+        ([inst] (let [i (int (field-slot f inst))] (aget ^objects (.fields ^DataObj inst) i)))
+        ([inst v] (let [i (int (field-slot f inst))] (aset ^objects (.fields ^DataObj inst) i v) v))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn DATA!
     [S]
