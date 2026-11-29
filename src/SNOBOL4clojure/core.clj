@@ -2097,6 +2097,7 @@
 (defn- new-table ([size] (new-table size ε)) ([size dflt] (atom {} :meta {:order (atom {}) :size size :serial (next-serial!) :dflt dflt})))
 (defn- table-size [n] (let [k (num n)] (cond (and (integer? k) (pos? k)) k (and (double? k) (pos? k)) (long k) :else 11)))
 (defn TABLE ([] (new-table 11)) ([n] (new-table (table-size n))) ([n _x] (new-table (table-size n))) ([n _x d] (new-table (table-size n) (if (nil? d) ε d))))
+(defn TABLE ([] (new-table 11)) ([n] (new-table (table-size n))) ([n _x] (new-table (table-size n))) ([n _x d] (new-table (table-size n) (if (nil? d) ε d))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private fixed-arity
     (memoize
@@ -2620,8 +2621,11 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn SUBSTR
     [s i n]
-    (let [n (int-arg n 192) i (int-arg i 193) s (str-arg s 194) len (count s)]
-        (when (and (<= 1 i (inc len)) (>= n 0)) (if (zero? n) (subs s (dec i)) (when (<= (clojure.core/+ (dec i) n) len) (subs s (dec i) (clojure.core/+ (dec i) n)))))))
+    (let [n (int-arg n 192)]
+        (when
+            (>= n 0)
+            (let [i (int-arg i 193) s (str-arg s 194) len (count s)]
+                (when (<= 1 i (inc len)) (if (zero? n) (subs s (dec i)) (when (<= (clojure.core/+ (dec i) n) len) (subs s (dec i) (clojure.core/+ (dec i) n)))))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn DATE
     ([] (DATE 0))
