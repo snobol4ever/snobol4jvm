@@ -1606,7 +1606,10 @@
     (let [c (char-at s i)]
         (cond
             (nil? c) (fail-eos! 221 i)
-            (and (operator-char? c) (let [d (char-at s (inc i))] (or (nil? d) (blank? d) (#{\) \] \> \, \: \;} d))))
+            (and
+                (operator-char? c)
+                (let [d (char-at s (inc i))]
+                    (or (nil? d) (blank? d) (#{\) \] \> \, \: \;} d) (and (clojure.core/= c \*) (clojure.core/= d \*) (let [e (char-at s (clojure.core/+ i 2))] (or (nil? e) (blank? e)))))))
                 (cond
                     (clojure.core/= \, (char-at s (inc i))) (fail! 221 (inc i))
                     (and (pos? i) (let [p (char-at s (dec i))] (or (#{\( \[ \< \,} p) (operator-char? p)))) (fail! 233 i)
@@ -1672,7 +1675,7 @@
                                                     :else (let [m (skip-blanks s (inc k))] (if (char-at s m) (expression s m (dissoc ctx :stop-at-equals)) m)))
                                                 (let [m (skip-blanks s (inc k))]
                                                     (cond
-                                                        (nil? (char-at s m)) (fail-eos! 221 m)
+                                                        (nil? (char-at s m)) (fail-eos! 221 (if (and (clojure.core/= d \*) (clojure.core/= \* (char-at s (dec k)))) (dec k) m))
                                                         (#{\) \] \> \, \: \;} (char-at s m)) (fail! 221 m)
                                                         (:goto ctx) (fail! 212 m)
                                                         :else (recur (parse-operand s m) (inc n) (if (clojure.core/= d \?) (inc q) q) (if (and (clojure.core/= d \?) (zero? q)) n pre) m))))
@@ -2919,15 +2922,27 @@
                                             (not (or (operator-char? c) (letter? c) (digit? c) (#{\' \" \( \< \[ \= \;} c))) (fail! 230 j)
                                             (operator-char? c) (fail! 233 (if (#{\+ \-} c) (sign-mark s j) j))
                                             :else (stuck! s j)))
-                                (let [x (char-at s (inc k)) m (skip-blanks s (inc k)) d (char-at s m)]
+                                (let [
+                                      o (if (and (clojure.core/= \* (char-at s k)) (clojure.core/= \* (char-at s (inc k)))) (clojure.core/+ k 2) (inc k))
+                                      x (char-at s o)
+                                      m (skip-blanks s o)
+                                      d (char-at s m)]
                                     (and
                                         (operator-char? (char-at s k))
                                         (not (#{\? \=} (char-at s k)))
                                         (or (nil? x) (blank? x))
                                         (or (nil? d) (#{\) \] \> \, \: \;} d) (and (clojure.core/= d \=) (let [y (char-at s (inc m))] (or (nil? y) (blank? y)))))))
-                                    (let [m (skip-blanks s (inc k))] (if (char-at s m) (fail! 221 m) (fail-eos! 221 m)))
+                                    (let [o (if (clojure.core/= \* (char-at s (inc k))) (clojure.core/+ k 2) (inc k)) m (skip-blanks s o)]
+                                        (if (char-at s m) (fail! 221 m) (fail-eos! 221 (if (> o (inc k)) k m))))
                                 :else
-                                    (let [k (if (and (clojure.core/= \? (char-at s k)) (or (nil? e) (blank? e))) (inc k) k) m (expression s k {:top true :stop-at-equals true})]
+                                    (let [
+                                          o (if (and (clojure.core/= \* (char-at s k)) (clojure.core/= \* (char-at s (inc k)))) (clojure.core/+ k 2) (inc k))
+                                          k
+                                              (cond
+                                                  (and (clojure.core/= \? (char-at s k)) (or (nil? e) (blank? e))) (inc k)
+                                                  (and (operator-char? (char-at s k)) (not (#{\? \=} (char-at s k))) (blank? (char-at s o))) (skip-blanks s o)
+                                                  :else k)
+                                          m (expression s k {:top true :stop-at-equals true})]
                                         (cond
                                             (nil? (char-at s m)) nil
                                             (clojure.core/= \: (char-at s m)) (goto-field s (inc m))
