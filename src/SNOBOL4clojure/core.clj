@@ -1571,7 +1571,7 @@
           _ (when (and (not (#{\. \e \E \d \D} (char-at s j))) (> (clojure.core/- j i) 18) (try (Long/parseLong (subs s i j)) false (catch NumberFormatException _ true))) (fail! 231 i))
           j (if (clojure.core/= \. (char-at s j)) (digits (inc j)) j)
           j (if (#{\e \E \d \D} (char-at s j)) (let [k (if (#{\+ \-} (char-at s (inc j))) (clojure.core/+ j 2) (inc j))] (if (digit? (char-at s k)) (digits k) (fail! 231 i))) j)]
-        (if (or (name-char? (char-at s j)) (#{\- \+} (char-at s j))) (fail! 231 i) j)))
+        (if (or (name-char? (char-at s j)) (#{\- \+} (char-at s j)) (and (re-find #"[.eEdD]" (subs s i j)) (nil? (parse-real (subs s i j))))) (fail! 231 i) j)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- last-token-start
     [^String s i]
@@ -1635,6 +1635,7 @@
                     (loop [j j kind kind] (let [k (skip-blanks s j)] (case (char-at s k) \< (recur (element-list s (inc k) \>) :name) \[ (recur (element-list s (inc k) \]) :name) [j kind])))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- unclosed-quote? [^String s j] (let [q (char-at s j)] (and (#{\' \"} q) (neg? (.indexOf s (str q) (int (inc (long j))))))))
+(defn- stuck! [s j] (when (digit? (char-at s j)) (number-end s j)) (fail! (if (unclosed-quote? s j) 232 220) j))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- sign-mark
     [s j]
@@ -1653,7 +1654,7 @@
                         (cond
                             (and (#{\) \] \> \,} c) (:top ctx)) (stray! c j)
                             (stop? c) j
-                            (or (letter? c) (digit? c) (#{\' \" \(} c)) (fail! (if (unclosed-quote? s j) 232 220) j)
+                            (or (letter? c) (digit? c) (#{\' \" \(} c)) (stuck! s j)
                             (operator-char? c) (fail! 233 (if (#{\+ \-} c) (sign-mark s j) j))
                             (not (blank? c)) (fail! 230 j)
                             :else
@@ -2917,7 +2918,7 @@
                                             (#{\) \] \> \,} c) (stray! c j)
                                             (not (or (operator-char? c) (letter? c) (digit? c) (#{\' \" \( \< \[ \= \;} c))) (fail! 230 j)
                                             (operator-char? c) (fail! 233 (if (#{\+ \-} c) (sign-mark s j) j))
-                                            :else (fail! (if (unclosed-quote? s j) 232 220) j)))
+                                            :else (stuck! s j)))
                                 (let [x (char-at s (inc k)) m (skip-blanks s (inc k)) d (char-at s m)]
                                     (and
                                         (operator-char? (char-at s k))
