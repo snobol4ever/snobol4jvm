@@ -4502,7 +4502,7 @@
           starts (statement-numbers (into (vec stmts) tails) (or swallowed #{}))
           errs (group-by first @<DIAGNOSTICS>)
           fold false
-          card (fn [^String l nm] (re-find (re-pattern (str (when fold "(?i)") "^-" nm "(?:\\s|,|;|$)")) l))
+          card (fn [^String l nm] (re-find (re-pattern (str (when fold "(?i)") "^-" (subs nm 0 4) "[A-Za-z0-9]*(?:\\s|,|;|$)")) l))
           st (atom {:page 0 :on-page 0 :title "" :subtitle nil :pending false :on false :print true :double false})]
         (loop [i 1 ls lines depth 0 places [] file (str file) fline 0 cards cards]
             (when-let [raw (first ls)]
