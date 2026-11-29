@@ -2634,6 +2634,9 @@
 (defn LOCAL [fname n] (when-let [meta (get @<FDEFS> (str fname))] (when-some [p (nth (:locals meta) (dec (long n)) nil)] (NAME. (symbol p)))))
 (defn READ-LINE! [] (let [line (try (.readLine (stdin-reader)) (catch Exception _ nil))] (if (nil? line) ε (input-record line))))
 (defn INPUT [] (READ-LINE!))
+(defn- io-arguments! [unit filename e3 e2] (doseq [[x n] [[filename e3] [unit e2]]] (when-not (symbol? x) (gtstg x n))))
+(defn- null-arg? [x] (or (nil? x) (clojure.core/= "" x)))
+(defn- io-named! [r name-arg n] (if (and r (or (null-arg? name-arg) (not (or (symbol? name-arg) (gtstg name-arg n))))) (throw (ex-info (error-message n) {:snobol/error n})) r))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn file-spec
     [s]
@@ -2674,17 +2677,15 @@
                               [opts true]))))]
         {:name nm :opts opts :bad (boolean (or bad (and (seq nm) (contains? opts \f))))}))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- null-arg? [x] (or (nil? x) (clojure.core/= "" x)))
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- association
     [type unit filename bad]
     (let [{nm :name opts :opts} (file-spec (or filename "")) held (when-not (null-arg? unit) (get @<CHANNELS> (channel-key unit)))]
         (when
-            (and held (not (clojure.core/= type (:type held))))
-            (if (clojure.core/= type :input) (throw (ex-info "input channel currently in use" {:snobol/error 289})) (throw (ex-info "output file cannot be written to" {:snobol/error 161}))))
-        (when
             (and held (not (null-arg? filename)))
             (if (clojure.core/= type :input) (throw (ex-info "input channel currently in use" {:snobol/error 289})) (throw (ex-info "output channel currently in use" {:snobol/error 290}))))
+        (when
+            (and held (not (clojure.core/= type (:type held))))
+            (if (clojure.core/= type :input) (throw (ex-info "input file cannot be read" {:snobol/error 117})) (throw (ex-info "output file cannot be written to" {:snobol/error 161}))))
         (cond
             (null-arg? unit) (if (null-arg? filename) [0 nil nil] (bad))
             (or (not (clojure.string/blank? nm)) (contains? opts \f)) [(channel-key unit) filename nil]
@@ -3678,8 +3679,8 @@
             LGT (LGT (first args) (second args))
             ARG (arg-or-local args :params 63 "ARG first argument is not program function name" 62 "ARG second argument is not integer")
             LOCAL (arg-or-local args :locals 135 "LOCAL first arg is not a program function name" 134 "LOCAL second argument is not integer")
-            INPUT (let [[name-arg unit filename] args] (open-input-channel! (channel-variable name-arg) unit filename))
-            OUTPUT (let [[name-arg unit filename] args] (open-output-channel! (channel-variable name-arg) unit filename))
+            INPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 113 114) (io-named! (open-input-channel! (channel-variable name-arg) unit filename) name-arg 115))
+            OUTPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 157 158) (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159))
             ENDFILE
                 (let [u (first args)]
                     (cond
