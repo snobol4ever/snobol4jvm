@@ -1499,7 +1499,7 @@
   sjmp      ::=  <'S' | 's'> <__> target
   fjmp      ::=  <'F' | 'f'> <__> target
  <target>   ::=  <'('> expr <')'> | dgo
-  dgo       ::=  <'<'> expr <'>'> | <'['> expr <']'>
+  dgo       ::=  <('<' | '[')> expr <('>' | ']')>
   comment   ::=  <'*'> #'.*' <eol>
   control   ::=  <'-'> #'[^;\\n]*' <eos>
   eos       ::=  '\\n' | ';'
@@ -1529,7 +1529,7 @@
   uop       ::=  ndx | '@' uop | '~' uop | '?' uop | '&' uop | '+' uop
                      | '-' uop | '*' uop | '$' uop | '.' uop | '!' uop
                      | '%' uop | '/' uop | '#' uop | '=' uop | '|' uop | '^' uop
-  ndx       ::=  itm | ndx <__> <'<'> (lst | nul) <'>'> | ndx <__> <'['> (lst | nul) <']'>
+  ndx       ::=  itm | ndx <__> <('<' | '[')> (lst | nul) <('>' | ']')>
   <itm>     ::=  I | R | S | N | grp | cnd | inv
   grp       ::=  <'('> (expr | nul) <')'>
   cnd       ::=  <'('> arg (<','> arg)+ <')'>
@@ -1573,6 +1573,8 @@
           j (if (#{\e \E \d \D} (char-at s j)) (let [k (if (#{\+ \-} (char-at s (inc j))) (clojure.core/+ j 2) (inc j))] (if (digit? (char-at s k)) (digits k) (fail! 231 i))) j)]
         (if (or (name-char? (char-at s j)) (#{\- \+} (char-at s j)) (and (re-find #"[.eEdD]" (subs s i j)) (nil? (parse-real (subs s i j))))) (fail! 231 i) j)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- closes? [closer c] (or (clojure.core/= c closer) (boolean (and (#{\] \>} closer) (#{\] \>} c)))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- last-token-start
     [^String s i]
     (let [
@@ -1594,7 +1596,7 @@
         (let [i (expression s i {:closer closer}) c (char-at s i)]
             (cond
                 (clojure.core/= c \,) (recur (inc i))
-                (clojure.core/= c closer) (inc i)
+                (closes? closer c) (inc i)
                 (nil? c) (fail-eos! (if (clojure.core/= closer \)) 226 229) (last-token-start s i))
                 (#{\: \;} c) (fail! (if (clojure.core/= closer \)) 226 229) i)
                 (clojure.core/= c \)) (fail! 224 i)
@@ -2882,7 +2884,7 @@
                               dup? (or (seen kind) (and (clojure.core/= kind :G) (seq seen)) (seen :G))
                               closer (case o \( \) \< \> \[ \])
                               k (skip-blanks s (inc j))
-                              _ (when (clojure.core/= (char-at s k) closer) (fail! (if dup? 218 212) (if (or dup? (not= o \()) k :none)))
+                              _ (when (closes? closer (char-at s k)) (fail! (if dup? 218 212) (if (or dup? (not= o \()) k :none)))
                               k
                                   (try
                                       (expression s k {:closer closer :goto true})
@@ -2892,7 +2894,7 @@
                                               ((if (::eos (ex-data e)) fail-eos! fail!) 227 (::at (ex-data e)))
                                               (throw e))))]
                             (cond
-                                (clojure.core/= (char-at s k) closer)
+                                (closes? closer (char-at s k))
                                     (let [n (inc k) d (char-at s n)] (when dup? (fail! 218 k)) (when-not (or (nil? d) (blank? d) (#{\S \s \F \f \( \<} d)) (bad-goto! s n)) (recur n (conj seen kind)))
                                 (#{\: \;} (char-at s k)) (fail! (if (clojure.core/= closer \)) 227 228) k)
                                 (nil? (char-at s k)) (fail-eos! (if (clojure.core/= closer \)) 227 228) (loop [b k] (if (and (pos? b) (name-char? (char-at s (dec b)))) (recur (dec b)) b)))
