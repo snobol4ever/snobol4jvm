@@ -2845,6 +2845,8 @@
             (let [l (first ls) l (if (and w (> (count l) (long w))) (subs l 0 w) l) m (when (string/starts-with? l "-") (last (re-seq #"(?:^-|,)\s*[Ii][Nn](\d+)" l)))]
                 (recur (rest ls) (if m (Long/parseLong (second m)) w) (conj out l))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- bad-label-start? [c] (contains? #{\( \) \[ \] \< \> \: \,} c))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- open-parens
     [^String s]
     (loop [i 0 d 0 q nil]
@@ -2948,7 +2950,13 @@
                     (let [s (trimr (str cur))] (with-meta (cond (seq s) (conj stmts [s sl]) (and record? (pos? (.length cur))) (conj stmts [:blank sl]) :else stmts) {:diagnostics diags}))
                     (let [ch (.charAt chars i) sl (if (zero? (.length cur)) line sl)]
                         (cond
-                            (and (#{\' \"} ch) (pos? (.length cur)) (not (Character/isWhitespace (.charAt cur 0))) (not (string/includes? (str cur) " ")) (not (string/includes? (str cur) "\t")))
+                            (and
+                                (#{\' \"} ch)
+                                (pos? (.length cur))
+                                (not (Character/isWhitespace (.charAt cur 0)))
+                                (not (bad-label-start? (.charAt cur 0)))
+                                (not (string/includes? (str cur) " "))
+                                (not (string/includes? (str cur) "\t")))
                                 (recur (inc i) (.append cur ch) stmts in-sq in-dq ls line sl diags)
                             (and (clojure.core/= ch \') (not in-dq)) (recur (inc i) (.append cur ch) stmts (not in-sq) in-dq ls line sl diags)
                             (and (clojure.core/= ch \") (not in-sq)) (recur (inc i) (.append cur ch) stmts in-sq (not in-dq) ls line sl diags)
@@ -2962,7 +2970,7 @@
                                         (pos?
                                             (long (open-parens (let [t (str cur)] (if (and (seq t) (not (Character/isWhitespace (.charAt t 0)))) (subs t (or (string/index-of t " ") (count t))) t))))))
                                     (when-let [c (:column (syntax-error (str cur ";")))] (<= (long c) (.length cur))))
-                                (not (and (pos? (.length cur)) (let [c (.charAt cur 0)] (not (or (Character/isLetterOrDigit c) (#{\space \tab \- \+ \. \( \[ \< \> \: \,} c)))))))
+                                (not (and (pos? (.length cur)) (let [c (.charAt cur 0)] (not (or (Character/isLetterOrDigit c) (#{\space \tab \- \+ \.} c) (bad-label-start? c)))))))
                                 (let [s (trimr (str cur))] (recur (inc i) (StringBuilder.) (conj stmts (if (seq s) [s sl (.length cur)] [:blank sl])) false false ls line line diags))
                             (and (clojure.core/= ch \newline) (not record?))
                                 (let [
