@@ -4446,13 +4446,13 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- page-line
     [^String title n]
-    (let [pn (str "page " n) c (clojure.core/- (long @<WIDTH>) 8) t (if (< (count title) c) (str title (apply str (repeat (clojure.core/- c (count title)) \space))) title)]
-        (str (subs t 0 c) pn (when (> (count t) (clojure.core/+ c (count pn))) (subs t (clojure.core/+ c (count pn)))))))
+    (let [c (clojure.core/- (long @<WIDTH>) 8) ps (cut (str title)) l (last ps)]
+        (concat (butlast ps) [(str (if (< (count l) c) (str l (apply str (repeat (clojure.core/- c (count l)) \space))) (subs l 0 c)) "page " n)])))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- start-page!
     [st used]
     (swap! st update :page inc)
-    (write! (page-line (:title @st) (:page @st)))
+    (doseq [l (page-line (:title @st) (:page @st))] (write! l))
     (swap! st assoc :on-page used)
     (when-some [s (:subtitle @st)] (write! s) (swap! st update :on-page inc))
     (println))
