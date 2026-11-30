@@ -857,8 +857,40 @@
 (def &FNCLEVEL (atom 0))
 (defn % ([_x] η) ([_x _y] η))
 (defn- field-name? [n] (and (instance? DataObj (second n)) (nil? (nnext n)) (some #(clojure.core/= (str %) (str (first n))) (.field-names ^DataObj (second n)))))
+(def <PRNMV> (atom nil))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- var-slot
+    [^String s]
+    (let [
+          b ^bytes (.getBytes s "ISO-8859-1")
+          n (alength b)
+          h
+              (reduce
+                  (fn
+                      [h w]
+                      (bit-xor h
+                          (reduce
+                              (fn [acc j] (let [i (clojure.core/+ (clojure.core/* 8 w) j)] (if (< i n) (bit-or acc (bit-shift-left (bit-and 0xff (long (aget b i))) (clojure.core/* 8 j))) acc)))
+                              0
+                              (range 8))))
+                  (long n)
+                  (range (min 3 (quot (clojure.core/+ n 7) 8))))]
+        (mod (bit-and Long/MAX_VALUE h) 257)))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(def <NAME-ORDER> (atom {}))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn holder-name
+    [v]
+    (let [last @<PRNMV>]
+        (if
+            (and last (identical? v (get @<VARS> last)))
+            (name last)
+            (when-let [k (first (sort-by (fn [k] [(var-slot (name k)) (get @<NAME-ORDER> (name k) Long/MAX_VALUE) (name k)]) (keep (fn [[k x]] (when (identical? x v) k)) @<VARS>)))]
+                (reset! <PRNMV> k)
+                (name k)))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (declare value-text)
-(defn- holder-text [x] (or (some (fn [[k v]] (when (identical? v x) (str k))) (sort-by (comp name key) @<VARS>)) (value-text x)))
+(defn- holder-text [x] (or (holder-name x) (value-text x)))
 (defn- subscript-text [ks] (string/join "," (map (fn [k] (if (string? k) (str "'" k "'") (sstr k))) ks)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- name-text
@@ -2008,33 +2040,6 @@
 (def <ETRACES> (atom []))
 (def elements <ETRACES>)
 (defn- emit-line! [text] (when (pos? @&TRACE) (swap! &TRACE dec) (trace-println (star-field) " " text)))
-(def <PRNMV> (atom nil))
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- var-slot
-    [^String s]
-    (let [
-          b ^bytes (.getBytes s "ISO-8859-1")
-          n (alength b)
-          h
-              (reduce
-                  (fn
-                      [h w]
-                      (bit-xor h
-                          (reduce
-                              (fn [acc j] (let [i (clojure.core/+ (clojure.core/* 8 w) j)] (if (< i n) (bit-or acc (bit-shift-left (bit-and 0xff (long (aget b i))) (clojure.core/* 8 j))) acc)))
-                              0
-                              (range 8))))
-                  (long n)
-                  (range (min 3 (quot (clojure.core/+ n 7) 8))))]
-        (mod (bit-and Long/MAX_VALUE h) 257)))
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn holder-name
-    [v]
-    (let [last @<PRNMV>]
-        (if
-            (and last (identical? v (get @<VARS> last)))
-            (name last)
-            (when-let [k (first (sort-by (fn [k] [(var-slot (name k)) (name k)]) (keep (fn [[k x]] (when (identical? x v) k)) @<VARS>)))] (reset! <PRNMV> k) (name k)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn fire-element!
     [c ks new-val]
@@ -2087,7 +2092,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- restore-var! [sym v] (if (nil? v) (do (swap! <VARS> dissoc sym) (swap! <ASSOC-LAST> dissoc sym)) (snobol-set! sym v)))
 (def <NAMES> (atom #{}))
-(defn note-names! [names] (when (seq names) (swap! <NAMES> into names)))
+(defn note-names! [names] (when (seq names) (swap! <NAMES> into names) (swap! <NAME-ORDER> (fn [m] (reduce (fn [m n] (let [n (str n)] (if (contains? m n) m (assoc m n (count m))))) m names)))))
 (def <FDEFS> (atom {}))
 (defn- opsyn-key [spelling arity] (str spelling "/" arity))
 (defn APPLY [fname & fargs] (apply INVOKE (applied-function fname) fargs))
@@ -2419,7 +2424,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- object-lines
     [vars v]
-    (let [holder (or (some (fn [[k x]] (when (identical? x v) (str k))) vars) (value-text v))]
+    (let [holder (or (holder-name v) (value-text v))]
         (concat
             ["" (value-text v)]
             (for [[kind label x] (parts v) :when (and (some? x) (not= "" x))]
@@ -4084,6 +4089,7 @@
         (reset! <ARGI> 0)
         (reset! <PRIMS-READ> #{})
         (reset! <NAMES> #{})
+        (reset! <NAME-ORDER> {})
         (reset! <ETRACES> [])
         (reset! <PRNMV> nil)
         (reset! &RTNTYPE ε)
