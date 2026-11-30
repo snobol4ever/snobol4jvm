@@ -2063,7 +2063,8 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn write-to-channel!
     [var-sym val]
-    (when-let [ch (get @<CHANNELS> var-sym)] (when (clojure.core/= :output (:type ch)) (let [wtr ^java.io.PrintWriter (:writer ch)] (.println wtr (sstr val)) (.flush wtr) val))))
+    (when-let [ch (get @<CHANNELS> var-sym)]
+        (when (clojure.core/= :output (:type ch)) (let [wtr ^java.io.PrintWriter (:writer ch)] (if (:raw ch) (.print wtr (sstr val)) (.println wtr (sstr val))) (.flush wtr) val))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn fire-value!
     [sym new-val]
@@ -2882,7 +2883,7 @@
         (cond
             shared (do (swap! <CHANNELS> assoc var-sym shared) ε)
             wtr
-                (let [ch (cond-> {:type :output :unit unit :var var-sym :writer wtr :file file-str} out (assoc :stream out :pending pending))]
+                (let [ch (cond-> {:type :output :unit unit :var var-sym :writer wtr :file file-str} out (assoc :stream out :pending pending) (or (get opts \r) (get opts \c)) (assoc :raw true))]
                     (swap! <CHANNELS> assoc var-sym ch)
                     (swap! <CHANNELS> assoc unit ch)
                     ε))))
