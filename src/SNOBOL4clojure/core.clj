@@ -4109,7 +4109,8 @@
                                   v (if vr (var-get vr) (throw (ex-info "keyword operand is not name of defined keyword" {:snobol/error 251})))]
                                 (if (instance? clojure.lang.IDeref v) @v v))
                         (and (equal op 'SEQ) (not (program-fn op))) (apply str (map #(sstr (EVAL! %)) parms))
-                        (and (equal op '*) (clojure.core/= (count parms) 1)) (let [sym (first parms)] (with-meta (list 'DEFER! (fn [] (EVAL! sym))) {:defer-var sym}))
+                        (and (equal op '*) (clojure.core/= (count parms) 1))
+                            (let [sym (first parms) blk (or *eval-block* [@&FILE @&LINE])] (with-meta (list 'DEFER! (fn [] (binding [*eval-block* blk] (EVAL! sym)))) {:defer-var sym}))
                         (list? op) (when-some [container (EVAL! op)] (when-some [args (eval-operands parms)] (apply INVOKE container args)))
                         true
                             (let [

@@ -197,7 +197,8 @@
     [x]
     (if-some [f (get @<FUNS> "*/1")]
         (some! (deref-result (f (if (symbol? x) (rd x) (x)))))
-        (if (symbol? x) (with-meta (list 'DEFER! (fn [] (value #(rd x)))) {:defer-var x}) (list 'DEFER! (fn [] (value x))))))
+        (let [blk (or c/*eval-block* [@&FILE @&LINE])]
+            (if (symbol? x) (with-meta (list 'DEFER! (fn [] (binding [c/*eval-block* blk] (value #(rd x))))) {:defer-var x}) (list 'DEFER! (fn [] (binding [c/*eval-block* blk] (value x))))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn target [n] (some! (capture-target n)))
 (defn CAPTURE [p n] (if-some [f (get @<FUNS> "./2")] (some! (deref-result (f p (ev n)))) (Pat. (capture-of (matcher (pattern-argument p 30)) (target n)))))
