@@ -3786,7 +3786,7 @@
             ITEM (apply ITEM args)
             PROTOTYPE (apply-builtin PROTOTYPE args)
             CONVERT
-                (let [[x t] args]
+                (let [[x t] args x (if (and (instance? NAME x) (symbol? (.n ^NAME x)) (clojure.core/= "EXPRESSION" (str t))) (name (.n ^NAME x)) x)]
                     (if
                         (clojure.core/= "EXPRESSION" (if (zero? (long @&CASE)) (str t) (clojure.string/upper-case (str t))))
                         (cond
