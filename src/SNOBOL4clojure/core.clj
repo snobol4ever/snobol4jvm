@@ -1994,14 +1994,12 @@
                 (when (and (double? n) (Double/isNaN n)) (throw (ex-info "keyword value assigned is not integer" {:snobol/error 208})))
                 (let [n (long n)]
                     (cond
+                        (and (not (clojure.core/= kw "STLIMIT")) (or (neg? n) (> n 16777216) (and (clojure.core/= kw "ERRTYPE") (> n 999))))
+                            (throw (ex-info "keyword value assigned is negative or too large" {:snobol/error 210}))
                         (clojure.core/= kw "ERRTYPE") (throw (ex-info (or (error-text n) (str @&ERRTEXT)) {:snobol/error n}))
                         (and (clojure.core/= kw "PROFILE") (clojure.core/= n 2) (clojure.core/= 1 (long @&PROFILE)))
                             (throw (ex-info "inconsistent value assigned to keyword profile" {:snobol/error 268}))
-                        (and
-                            (not (clojure.core/= kw "STLIMIT"))
-                            (or (contains? keyword-defaults vr) (clojure.core/= vr #'&TRACE))
-                            (or (neg? n) (> n 16777216) (and (clojure.core/= kw "PROFILE") (> n 1))))
-                            (throw (ex-info "keyword value assigned is negative or too large" {:snobol/error 210}))
+                        (and (clojure.core/= kw "PROFILE") (> n 1)) (throw (ex-info "keyword value assigned is negative or too large" {:snobol/error 210}))
                         (and (clojure.core/= kw "MAXLNGTH") (< n 1024)) (throw (ex-info "value assigned to keyword maxlngth is too small" {:snobol/error 287}))
                         (and (clojure.core/= kw "FULLSCAN") (zero? n)) (throw (ex-info "value assigned to keyword fullscan is zero" {:snobol/error 274}))
                         (clojure.core/= kw "STLIMIT") (let [a (long @&STCOUNT)] (reset! <ST-DEAD> (cond (neg? n) nil (< n a) :never :else (clojure.core/+ a n))) (reset! &STLIMIT n) n)
