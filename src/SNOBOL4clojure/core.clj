@@ -855,8 +855,21 @@
 (def &STNO (atom 0))
 (defn- star-field [] (let [s (str "****" @&STNO)] (str s (apply str (repeat (max 0 (clojure.core/- 12 (count s))) \*)))))
 (def &FNCLEVEL (atom 0))
+(defn % ([_x] η) ([_x _y] η))
+(defn- field-name? [n] (and (instance? DataObj (second n)) (nil? (nnext n)) (some #(clojure.core/= (str %) (str (first n))) (.field-names ^DataObj (second n)))))
+(declare value-text)
+(defn- holder-text [x] (or (some (fn [[k v]] (when (identical? v x) (str k))) (sort-by (comp name key) @<VARS>)) (value-text x)))
 (defn- subscript-text [ks] (string/join "," (map (fn [k] (if (string? k) (str "'" k "'") (sstr k))) ks)))
-(defn- name-text [^NAME v] (let [n (.n v)] (if (and (seq? n) (next n)) (str "." (first n) "<" (subscript-text (rest n)) ">") (str "." n))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- name-text
+    [^NAME v]
+    (let [n (.n v)]
+        (cond
+            (and (seq? n) (clojure.core/= '& (first n))) "NAME"
+            (and (seq? n) (field-name? n)) (str "." (first n) "(" (holder-text (second n)) ")")
+            (and (seq? n) (next n)) (let [c (first n) obj (if (symbol? c) ($$ c) c)] (str "." (if (or (array? obj) (table? obj)) (holder-text obj) c) "<" (subscript-text (rest n)) ">"))
+            :else (str "." n))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- dims-text [dims] (string/join "," (map (fn [[lo hi]] (if (clojure.core/= lo 1) (str hi) (str lo ":" hi))) dims)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn value-text
@@ -878,7 +891,7 @@
         (or (array? v) (table? v) (instance? DataObj v)) (value-text v)
         (nil? v) "''"
         (string? v) (str "'" v "'")
-        (instance? NAME v) (str "." (.n ^NAME v))
+        (instance? NAME v) (name-text v)
         (integer? v) (str v)
         (double? v) (real-str v)
         (and (or (list? v) (vector? v)) (clojure.core/= "PATTERN" (DATATYPE v))) "PATTERN"
@@ -1015,7 +1028,6 @@
 (defn snobol-set! [sym val] (let [s (symbol (name sym))] (swap! <VARS> assoc s val) (when (output-associated? s) (swap! <ASSOC-LAST> assoc s val))) val)
 (defn- assign! [target v] (if (fn? target) (some? (target v)) (do (snobol-set! target v) true)))
 (defn FENCE! [Σ Δ _Π] (err nil Δ))
-(defn % ([_x] η) ([_x _y] η))
 (defn ARB! [Σ Δ _Π] (err nil Δ))
 (defn ARBNO! [Σ Δ _Π] (err nil Δ))
 (defn ABORT! [Σ Δ _Π] (err nil Δ))
