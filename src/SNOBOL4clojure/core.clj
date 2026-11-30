@@ -4658,7 +4658,9 @@
             [["" false]
                 ["" false]
                 ["" false]
-                [(format "%s(%d) : ERROR %03d -- %s" file @<STMT-LINE> code text) true]
+                [(let [head (format "%s(%d) : ERROR" file @<STMT-LINE>) w (long @<WIDTH>) n (count head) at (if (zero? n) 0 (inc (mod (dec n) w)))]
+                     (str head (format (if (> (clojure.core/+ at 4) w) "1%03d" " %03d") code) " -- " text))
+                    true]
                 ["" true]
                 ["" true]
                 ["" false]
