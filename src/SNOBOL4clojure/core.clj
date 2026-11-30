@@ -2526,7 +2526,14 @@
 (defn REVERSE [s] (apply str (clojure.string/reverse (str-arg s 177))))
 (defn table-get [t k] (get @t (table-key k) (:dflt (meta t) ε)))
 (defn array-get [^SnobolArray arr idx-vec] (when-let [k (array-check-bounds arr idx-vec)] (get @(:data arr) k (:dflt arr))))
-(defn ITEM [c & ks] (cond (table? c) (table-get c (table-subscript ks)) (array? c) (array-get c (vec ks)) :else (throw (ex-info (error-message 235) {:snobol/error 235}))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn ITEM
+    [& [c & ks]]
+    (cond
+        (and (table? c) (empty? ks)) (throw (ex-info (error-message 237) {:snobol/error 237}))
+        (table? c) (table-get c (table-subscript ks))
+        (array? c) (array-get c (vec ks))
+        :else (throw (ex-info (error-message 235) {:snobol/error 235}))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn array-prototype
     [^SnobolArray arr]
