@@ -1033,6 +1033,24 @@
 (defn- push [Ψ ζ] (if Ψ (conj Ψ ζ)))
 (defn- 🡥 [Ω ζ] (push Ω ζ))
 (defn- ζ↓ ([ζ Π] (let [[Σ Δ _ _ _ _ Ψ] ζ] [Σ Δ Σ Δ Π 1 Ψ])) ([ζ] (let [[Σ Δ _ _ Π φ Ψ] ζ] [Σ Δ Σ Δ (nth Π φ) 1 (🡥 Ψ ζ)])))
+(defn SUCCEED! [Σ Δ _Π] [Σ Δ])
+(defn err [Σ Δ] [Σ (clojure.core/- -1 Δ)])
+(defn BAL! [Σ Δ _Π] (err nil Δ))
+(defn FENCE! [Σ Δ _Π] (err nil Δ))
+(defn ARB! [Σ Δ _Π] (err nil Δ))
+(defn- ωw [e] (cond (list? e) (if (and (clojure.core/= 'COND-UNDO! (first e)) (second e)) 4 0) (vector? e) (case (ζλ e) (ALT CAPTURE-COND BREAKX# SUCCEED! BAL! FENCE!) 2 ARB! 4 0) :else 0))
+(defn- ωh [Ω] (loop [i (dec (count Ω))] (if (neg? i) 0 (if-some [h (:h (meta (nth Ω i)))] h (recur (dec i))))))
+(def <STACK-BYTES> (atom 4194304))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- 🡥h
+    ([Ω e] (🡥h Ω e (ωw e)))
+    ([Ω e w]
+        (let [h (clojure.core/+ (long (ωh Ω)) (long w))]
+            (when
+                (and (pos? (long w)) (> (clojure.core/+ (clojure.core/* 8 h) (aget ^longs sbl-stack 0) 3216) (long @<STACK-BYTES>)))
+                (throw (ex-info (error-message 246) {:snobol/error 246 :snobol/abort true})))
+            (conj Ω (if (instance? clojure.lang.IObj e) (with-meta e {:h h}) e)))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- top [Ψ] (peek Ψ))
 (defn- 🡡 [Ω] (top Ω))
 (defn- pull [Ψ] (if Ψ (if-not (empty? Ψ) (pop Ψ))))
@@ -1040,10 +1058,8 @@
 (defn- ζ← [ζ] (let [[Σ Δ _ _ Π φ Ψ] ζ] [Σ Δ Σ Δ Π (inc φ) Ψ]))
 (defn- ζ↑ ([ζ σ δ] (let [[Σ Δ _ _ _ _ Ψ] ζ] [Σ Δ σ δ (ζΠ (🡡 Ψ)) (ζφ (🡡 Ψ)) (🡧 Ψ)])) ([ζ] (let [[Σ Δ σ δ _ _ Ψ] ζ] [Σ Δ σ δ (ζΠ (🡡 Ψ)) (ζφ (🡡 Ψ)) (🡧 Ψ)])))
 (defn- ζ→ [ζ] (let [[_ _ σ δ Π φ Ψ] ζ] [σ δ σ δ Π (inc φ) Ψ]))
-(defn err [Σ Δ] [Σ (clojure.core/- -1 Δ)])
 (defn not-equal [x y] (not= x y))
 (defn LIT$ [Σ Δ Π] (loop [σ Σ δ Δ π Π] (if (not (seq π)) [σ δ] (if (not (seq σ)) (err σ δ) (if (not-equal (first σ) (first π)) (err σ δ) (recur (rest σ) (inc δ) (rest π)))))))
-(defn SUCCEED! [Σ Δ _Π] [Σ Δ])
 (defn FAIL! [Σ Δ _Π] (err Σ Δ))
 (defn ANY$ [Σ Δ Π] (if (not (seq Σ)) (err Σ Δ) (if (contains? Π (first Σ)) [(rest Σ) (inc Δ)] (err Σ Δ))))
 (defn NOTANY$ [Σ Δ Π] (if (not (seq Σ)) (err Σ Δ) (if-not (contains? Π (first Σ)) [(rest Σ) (inc Δ)] (err Σ Δ))))
@@ -1062,12 +1078,9 @@
 (defn output-associated? [sym] (clojure.core/= :output (:type (get @<CHANNELS> sym))))
 (defn snobol-set! [sym val] (let [s (symbol (name sym))] (swap! <VARS> assoc s val) (when (output-associated? s) (swap! <ASSOC-LAST> assoc s val))) val)
 (defn- assign! [target v] (if (fn? target) (some? (target v)) (do (snobol-set! target v) true)))
-(defn FENCE! [Σ Δ _Π] (err nil Δ))
-(defn ARB! [Σ Δ _Π] (err nil Δ))
 (defn ARBNO! [Σ Δ _Π] (err nil Δ))
 (defn ABORT! [Σ Δ _Π] (err nil Δ))
 (defn REM! [Σ Δ _Π] (loop [σ Σ δ Δ] (if (not (seq σ)) [σ δ] (recur (rest σ) (inc δ)))))
-(defn BAL! [Σ Δ _Π] (err nil Δ))
 (declare engine)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn COLLECT!
@@ -1085,7 +1098,7 @@
                 nil (case action (:proceed :succeed) [start-Δ (ζδ ζ)] (:recede :fail) (when (clojure.core/= :ABORT ζ) :abort))
                 ALT
                     (case action
-                        :proceed (if (not (ζω ζ)) (recur :proceed (ζ↓ ζ) (🡥 Ω ζ)) (recur :recede (🡡 Ω) (🡧 Ω)))
+                        :proceed (if (not (ζω ζ)) (recur :proceed (ζ↓ ζ) (🡥h Ω ζ (if (clojure.core/= (inc (long (ζφ ζ))) (count (ζΠ ζ))) 0 2))) (recur :recede (🡡 Ω) (🡧 Ω)))
                         :recede (recur :proceed (ζ← ζ) Ω)
                         :succeed (recur :succeed (ζ↑ ζ) Ω)
                         :fail (recur :proceed (ζ← ζ) (🡧 Ω)))
@@ -1094,40 +1107,40 @@
                     (case action
                         :proceed
                             (let [[Σ Δ _ _ Π] ζ [σ δ] (LIT$ Σ Δ (cond (string? Π) Π (seq? Π) (str (second Π)) :else (sstr Π)))] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) Ω) (recur :fail (ζ↑ ζ Σ Δ) Ω))))
-                SUCCEED! (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) (🡥 Ω ζ)))
+                SUCCEED! (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) (🡥h Ω ζ)))
                 FAIL! (let [[Σ Δ] ζ] (recur :fail (ζ↑ ζ Σ Δ) Ω))
                 (ANY$ NOTANY$ SPAN$ NSPAN$ BREAK$ BREAKX$ POS# RPOS# LEN# TAB# RTAB# BOL# EOL#)
                     (case action :proceed (let [[Σ Δ _ _ Π] ζ [σ δ] ((prim-fns λ) Σ Δ (second Π))] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) Ω) (recur :fail (ζ↑ ζ Σ Δ) Ω))))
                 X (case action :proceed (let [Π ($$ 'X)] (recur :proceed (ζ↓ ζ Π) Ω)))
                 BREAKX#
                     (case action
-                        :proceed (let [[Σ Δ _ _ Π] ζ cs (second Π) [σ δ] (BREAKX$ Σ Δ cs)] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) (🡥 Ω (assoc ζ 5 (inc δ)))) (recur :fail (ζ↑ ζ Σ Δ) Ω)))
+                        :proceed (let [[Σ Δ _ _ Π] ζ cs (second Π) [σ δ] (BREAKX$ Σ Δ cs)] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) (🡥h Ω (assoc ζ 5 (inc δ)))) (recur :fail (ζ↑ ζ Σ Δ) Ω)))
                         :recede
                             (let [retry-Δ (ζφ ζ) full-len (count full-subject)]
                                 (if
                                     (> retry-Δ full-len)
                                     (recur :recede (🡡 Ω) (🡧 Ω))
                                     (let [Σ-retry (drop retry-Δ (seq full-subject)) cs (second (ζΠ ζ)) [σ δ] (BREAKX$ Σ-retry retry-Δ cs)]
-                                        (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) (🡥 Ω (assoc ζ 5 (inc δ)))) (recur :recede (🡡 Ω) (🡧 Ω))))))
+                                        (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) (🡥h Ω (assoc ζ 5 (inc δ)))) (recur :recede (🡡 Ω) (🡧 Ω))))))
                         :succeed (recur :succeed (ζ↑ ζ) Ω)
                         :fail (recur :recede (🡡 Ω) (🡧 Ω)))
                 CAPTURE-IMM
                     (case action
-                        :proceed (let [[_ child-P var-sym] (ζΠ ζ) ζ (assoc ζ 4 (list 'CAPTURE-IMM child-P var-sym (ζΔ ζ)))] (recur :proceed (ζ↓ ζ) (🡥 Ω ζ)))
+                        :proceed (let [[_ child-P var-sym] (ζΠ ζ) ζ (assoc ζ 4 (list 'CAPTURE-IMM child-P var-sym (ζΔ ζ)))] (recur :proceed (ζ↓ ζ) (🡥h Ω ζ)))
                         :succeed
                             (let [[_ _ var-sym start-pos] (ζΠ ζ) matched-text (subs full-subject start-pos (ζδ ζ))]
                                 (if (assign! var-sym matched-text) (recur :succeed (ζ↑ ζ) Ω) (recur :recede (🡡 Ω) (🡧 Ω))))
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
                 CAPTURE
                     (case action
-                        :proceed (recur :proceed (ζ↓ ζ) (🡥 Ω ζ))
+                        :proceed (recur :proceed (ζ↓ ζ) (🡥h Ω ζ))
                         :succeed (let [[_ _ var-sym] (ζΠ ζ) matched-text (subs full-subject (ζΔ ζ) (ζδ ζ))] (assign! var-sym matched-text) (recur :succeed (ζ↑ ζ) Ω))
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
                 CAPTURE-COND
                     (case action
                         :proceed
                             (let [[_ child-P var-sym] (ζΠ ζ) start-pos (ζΔ ζ) expanded (vector (list 'COND-MARK! start-pos) child-P (list 'COND-ASSIGN! var-sym start-pos))]
-                                (recur :proceed (ζ↓ ζ expanded) (🡥 Ω ζ)))
+                                (recur :proceed (ζ↓ ζ expanded) (🡥h Ω ζ)))
                         :succeed (recur :succeed (ζ↑ ζ) Ω)
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
                 COND-MARK! (case action :proceed (recur :succeed (ζ↑ ζ) Ω) :succeed (recur :succeed (ζ↑ ζ) Ω) (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
@@ -1136,7 +1149,7 @@
                         :proceed
                             (let [[_ var-sym start-pos] (ζΠ ζ) end-pos (ζΔ ζ) matched-text (subs full-subject start-pos end-pos)]
                                 (when *pending-cond* (vswap! *pending-cond* conj [var-sym matched-text]))
-                                (recur :succeed (ζ↑ ζ) (🡥 Ω (list 'COND-UNDO! var-sym))))
+                                (recur :succeed (ζ↑ ζ) (🡥h Ω (list 'COND-UNDO! var-sym))))
                         :succeed (recur :succeed (ζ↑ ζ) Ω)
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
                 COND-UNDO!
@@ -1149,20 +1162,31 @@
                     (case action
                         :proceed
                             (let [[Σ Δ _ _ _ _ Ψ] ζ child (second (ζΠ ζ))]
-                                (if child (let [ζ (assoc ζ 4 (list 'FENCE! child (count Ω)))] (recur :proceed [Σ Δ Σ Δ child 1 (🡥 Ψ ζ)] (🡥 Ω ζ))) (recur :succeed (ζ↑ ζ Σ Δ) (🡥 Ω :ABORT))))
-                        :succeed (let [d (long (nth (ζΠ ζ) 2))] (recur :succeed (ζ↑ ζ) (into (subvec Ω 0 d) (filter #(and (list? %) (clojure.core/= 'COND-UNDO! (first %))) (subvec Ω (inc d))))))
+                                (if child (let [ζ (assoc ζ 4 (list 'FENCE! child (count Ω)))] (recur :proceed [Σ Δ Σ Δ child 1 (🡥 Ψ ζ)] (🡥h Ω ζ))) (recur :succeed (ζ↑ ζ Σ Δ) (🡥h Ω :ABORT))))
+                        :succeed
+                            (let [
+                                  d (long (nth (ζΠ ζ) 2))
+                                  hm (clojure.core/- (long (ωh (subvec Ω 0 (inc d)))) 2)
+                                  hn (long (ωh Ω))
+                                  nh (if (== hn (clojure.core/+ hm 2)) hm (clojure.core/+ hn 2))
+                                  kept (into (subvec Ω 0 d) (filter #(and (list? %) (clojure.core/= 'COND-UNDO! (first %))) (subvec Ω (inc d))))]
+                                (recur :succeed (ζ↑ ζ) (if (== (long (ωh kept)) nh) kept (conj kept (with-meta (list 'COND-UNDO! nil) {:h nh})))))
                         (:recede :fail) (recur :recede (🡡 Ω) (🡧 Ω)))
                 ARB!
                     (case action
-                        :proceed (recur :succeed (ζ↑ ζ (ζΣ ζ) (ζΔ ζ)) (🡥 Ω (assoc ζ 5 1)))
+                        :proceed (recur :succeed (ζ↑ ζ (ζΣ ζ) (ζΔ ζ)) (🡥h Ω (assoc ζ 5 1)))
                         :recede
                             (let [len (ζφ ζ) remaining (count (ζΣ ζ))]
-                                (if (<= len remaining) (recur :succeed (ζ↑ ζ (drop len (ζΣ ζ)) (clojure.core/+ (ζΔ ζ) len)) (🡥 Ω (assoc ζ 5 (inc len)))) (recur :recede (🡡 Ω) (🡧 Ω)))))
+                                (if (<= len remaining) (recur :succeed (ζ↑ ζ (drop len (ζΣ ζ)) (clojure.core/+ (ζΔ ζ) len)) (🡥h Ω (assoc ζ 5 (inc len)))) (recur :recede (🡡 Ω) (🡧 Ω)))))
                 ARBNO!
                     (case action
-                        :proceed (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) (🡥 Ω ζ)))
-                        :recede (let [[Σ Δ _ _ _ _ Ψ] ζ] (recur :proceed [Σ Δ Σ Δ (second (ζΠ ζ)) 1 (🡥 Ψ (assoc ζ 5 Δ))] Ω))
-                        :succeed (let [[_ _ σ δ Π start Ψ] ζ] (if (clojure.core/= δ start) (recur :succeed (ζ↑ ζ) Ω) (recur :succeed (ζ↑ ζ) (🡥 Ω [σ δ σ δ Π 1 Ψ]))))
+                        :proceed (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) (🡥h Ω ζ 0)))
+                        :recede
+                            (let [[Σ Δ _ _ _ _ Ψ] ζ hz (:h (meta ζ)) Ω (if (and hz (> (long hz) (long (ωh Ω)))) (conj Ω (with-meta (list 'COND-UNDO! nil) {:h hz})) Ω)]
+                                (recur :proceed [Σ Δ Σ Δ (second (ζΠ ζ)) 1 (🡥 Ψ (assoc ζ 5 [Δ (ωh Ω)]))] Ω))
+                        :succeed
+                            (let [[_ _ σ δ Π [start h0] Ψ] ζ]
+                                (if (clojure.core/= δ start) (recur :succeed (ζ↑ ζ) Ω) (recur :succeed (ζ↑ ζ) (🡥h Ω [σ δ σ δ Π 1 Ψ] (if (> (long (ωh Ω)) (long h0)) 6 0)))))
                         :fail (recur :recede (🡡 Ω) (🡧 Ω)))
                 ABORT! :abort
                 REM! (case action :proceed (recur :succeed (ζ↑ ζ [] (count full-subject)) Ω) (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
@@ -1180,15 +1204,15 @@
                                               (let [ch (nth full-subject p) n2 (case ch \( (inc n) \) (dec n) n)]
                                                   (cond (< n2 0) nil (clojure.core/= n2 0) [(inc p) (inc p) 0] :else (recur (inc p) n2))))))]
                         (case action
-                            :proceed (if-let [[end np nn] (scan-bal pos0 0)] (recur :succeed (ζ↑ ζ (drop end (seq full-subject)) end) (🡥 Ω (assoc ζ 5 [np nn]))) (recur :fail (ζ↑ ζ (ζΣ ζ) pos0) Ω))
+                            :proceed (if-let [[end np nn] (scan-bal pos0 0)] (recur :succeed (ζ↑ ζ (drop end (seq full-subject)) end) (🡥h Ω (assoc ζ 5 [np nn]))) (recur :fail (ζ↑ ζ (ζΣ ζ) pos0) Ω))
                             :recede
                                 (let [[rp rn] (ζφ ζ)]
-                                    (if-let [[end np nn] (scan-bal rp rn)] (recur :succeed (ζ↑ ζ (drop end (seq full-subject)) end) (🡥 Ω (assoc ζ 5 [np nn]))) (recur :recede (🡡 Ω) (🡧 Ω))))
+                                    (if-let [[end np nn] (scan-bal rp rn)] (recur :succeed (ζ↑ ζ (drop end (seq full-subject)) end) (🡥h Ω (assoc ζ 5 [np nn]))) (recur :recede (🡡 Ω) (🡧 Ω))))
                             :succeed (recur :succeed (ζ↑ ζ) Ω)
                             :fail (recur :recede (🡡 Ω) (🡧 Ω))))
                 COLLECT!
                     (case action
-                        :proceed (let [[S D _ _ Pi _ Psi] ζ P (nth Pi 2) chi [S D S D P 1 (🡥 Psi ζ)]] (recur :proceed chi (🡥 Ω ζ)))
+                        :proceed (let [[S D _ _ Pi _ Psi] ζ P (nth Pi 2) chi [S D S D P 1 (🡥 Psi ζ)]] (recur :proceed chi (🡥h Ω ζ)))
                         :succeed (let [bag (nth (ζΠ ζ) 1)] (swap! bag conj [(ζΔ ζ) (ζδ ζ)]) (recur :recede (🡡 Ω) (🡧 Ω)))
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))
                 CURSOR-IMM!
@@ -1203,7 +1227,7 @@
                                   P (if (fn? thunk) (thunk) thunk)
                                   _ (when (or (array? P) (table? P) (instance? DataObj P)) (throw (ex-info (error-message 46) {:snobol/error 46})))
                                   _ (when (> (count (nth ζ 6)) 200000) (throw (ex-info (error-message 246) {:snobol/error 246 :snobol/abort true})))]
-                                (if (nil? P) (let [[Σ Δ] ζ] (recur :fail (ζ↑ ζ Σ Δ) Ω)) (recur :proceed (ζ↓ ζ P) (🡥 Ω ζ))))
+                                (if (nil? P) (let [[Σ Δ] ζ] (recur :fail (ζ↑ ζ Σ Δ) Ω)) (recur :proceed (ζ↓ ζ P) (🡥h Ω ζ))))
                         :succeed (recur :succeed (ζ↑ ζ) Ω)
                         (:fail :recede) (recur :recede (🡡 Ω) (🡧 Ω)))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2099,7 +2123,6 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- saved-value [sym] (if (output-associated? sym) (get @<ASSOC-LAST> sym) (reference sym)))
 (def ^:dynamic *eval-block* nil)
-(def <STACK-BYTES> (atom 4194304))
 (def <GC-OVERFLOW> (atom false))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- function-line!
