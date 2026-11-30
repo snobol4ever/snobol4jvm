@@ -250,7 +250,7 @@
     [n p replacement]
     (let [s (gtstg (if (list? n) (apply INVOKE (or (:container (meta n)) (first n)) (rest n)) (rd n)) 241) r (find-match s p)]
         (if r
-            (let [result (str (subs s 0 (r 0)) (sstr (value replacement)) (subs s (r 1)))]
+            (let [result (str (subs s 0 (r 0)) (sstr (replacement)) (subs s (r 1)))]
                 (when (> (count result) (long @&MAXLNGTH)) (throw (ex-info "string length exceeds value of maxlngth keyword" {:snobol/error 205})))
                 (assign n result))
             (fail))))

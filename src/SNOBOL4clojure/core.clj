@@ -3564,10 +3564,11 @@
                       subject (gtstg (if (list? n) (apply INVOKE (or (:container (meta n)) (first n)) (rest n)) (let [v ($$ n)] (when (pos? (long @&TRACE)) (fire-access! n v)) v)) 241)
                       pat (pattern-argument p 240)]
                     (when-let [[start end] (SEARCH subject pat)]
-                        (let [repl (sstr (EVAL! R)) result (str (subs subject 0 start) repl (subs subject end))]
-                            (when (> (count result) (long @&MAXLNGTH)) (throw (ex-info "string length exceeds value of maxlngth keyword" {:snobol/error 205})))
-                            (INVOKE '= n result)
-                            result)))
+                        (when-some [r (EVAL! R)]
+                            (let [result (str (subs subject 0 start) (sstr r) (subs subject end))]
+                                (when (> (count result) (long @&MAXLNGTH)) (throw (ex-info "string length exceeds value of maxlngth keyword" {:snobol/error 205})))
+                                (INVOKE '= n result)
+                                result))))
             DEFINE
                 (let [
                       [proto entry-arg] args
