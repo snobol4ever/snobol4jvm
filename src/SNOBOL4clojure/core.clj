@@ -3783,7 +3783,17 @@
                         (trace-name! nm (trace-kinds ty))
                         (trace! nm ty lbl f))
                     ε)
-            STOPTR (let [[nm ty] args] (stoptr! nm (or ty "VALUE")) ε)
+            STOPTR
+                (let [
+                      [nm ty] args
+                      ty (if (or (nil? ty) (clojure.core/= "" ty)) "VALUE" ty)
+                      kinds (try (trace-kinds ty) (catch clojure.lang.ExceptionInfo _ (throw (ex-info (error-message 191) {:snobol/error 191}))))
+                      bad #(throw (ex-info (error-message 190) {:snobol/error 190}))]
+                    (when (or (nil? nm) (clojure.core/= "" nm) (not (or (string? nm) (number? nm) (symbol? nm) (instance? NAME nm)))) (bad))
+                    (when (and (some #{:keyword} kinds) (not (#{"ERRTYPE" "FNCLEVEL" "STCOUNT"} (str nm)))) (bad))
+                    (try (trace-name! nm kinds) (catch clojure.lang.ExceptionInfo _ (bad)))
+                    (stoptr! nm ty)
+                    ε)
             COLLECT
                 (do (System/gc) (let [free (clojure.core/- (quot (.maxMemory (Runtime/getRuntime)) 8) (storage-words)) want (num (first args))] (when-not (and (integer? want) (> want free)) free)))
             CLEAR (clear-vars! (first args))
