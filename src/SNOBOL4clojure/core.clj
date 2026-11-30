@@ -3773,7 +3773,16 @@
             TABLE (apply-builtin TABLE args)
             ARRAY (apply-builtin ARRAY args)
             REMDR (REMDR (first args) (second args))
-            TRACE (let [[nm ty lbl f] args] (trace-name! nm (trace-kinds (or ty "VALUE"))) (trace! nm (or ty "VALUE") lbl f) ε)
+            TRACE
+                (let [[nm ty lbl f] args ty (if (or (nil? ty) (clojure.core/= "" ty)) "VALUE" ty)]
+                    (when-not
+                        (or (nil? nm) (clojure.core/= "" nm))
+                        (when-not (or (nil? f) (string? f) (number? f) (instance? NAME f)) (throw (ex-info (error-message 197) {:snobol/error 197})))
+                        (trace-kinds ty)
+                        (when-not (or (string? nm) (number? nm) (symbol? nm) (instance? NAME nm)) (throw (ex-info (error-message 198) {:snobol/error 198})))
+                        (trace-name! nm (trace-kinds ty))
+                        (trace! nm ty lbl f))
+                    ε)
             STOPTR (let [[nm ty] args] (stoptr! nm (or ty "VALUE")) ε)
             COLLECT
                 (do (System/gc) (let [free (clojure.core/- (quot (.maxMemory (Runtime/getRuntime)) 8) (storage-words)) want (num (first args))] (when-not (and (integer? want) (> want free)) free)))
