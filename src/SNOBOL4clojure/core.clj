@@ -1218,7 +1218,9 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- level-zero-return!
     []
-    (when (zero? (long @&FNCLEVEL)) (throw (ex-info (error-message 242) (if (and (pos? (long @&ERRLIMIT)) @<SETEXIT>) {:snobol/error 242} {:snobol/error 242 :snobol/abort true})))))
+    (when
+        (zero? (long @&FNCLEVEL))
+        (throw (ex-info (error-message 242) (if (and (pos? (long @&ERRLIMIT)) @<SETEXIT>) {:snobol/error 242} (do (reset! &ERRLIMIT 0) {:snobol/error 242 :snobol/abort true}))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private return-signal (clojure.lang.ExceptionInfo. "RETURN" {:snobol/signal :return}))
 (defn snobol-return! [] (throw return-signal))
