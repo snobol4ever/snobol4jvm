@@ -2672,14 +2672,14 @@
 (defn LPAD
     ([s n] (LPAD s n " "))
     ([s n fill]
-        (let [f (str-arg fill 144) w (int-arg n 145) s-str (str-arg s 146) pad (clojure.core/- w (count s-str)) fill-c (if (clojure.core/= "" f) " " (subs f 0 1))]
-            (if (or (<= pad 0) (> w (long @&MAXLNGTH))) s-str (str (apply str (repeat pad fill-c)) s-str)))))
+        (let [f (str-arg fill 144) w (int-arg n 145) s-str (str-arg s 146) fill-c (if (clojure.core/= "" f) " " (subs f 0 1))]
+            (if (or (<= w (count s-str)) (> w (long @&MAXLNGTH))) s-str (str (apply str (repeat (clojure.core/- w (count s-str)) fill-c)) s-str)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn RPAD
     ([s n] (RPAD s n " "))
     ([s n fill]
-        (let [f (str-arg fill 178) w (int-arg n 179) s-str (str-arg s 180) pad (clojure.core/- w (count s-str)) fill-c (if (clojure.core/= "" f) " " (subs f 0 1))]
-            (if (or (<= pad 0) (> w (long @&MAXLNGTH))) s-str (str s-str (apply str (repeat pad fill-c)))))))
+        (let [f (str-arg fill 178) w (int-arg n 179) s-str (str-arg s 180) fill-c (if (clojure.core/= "" f) " " (subs f 0 1))]
+            (if (or (<= w (count s-str)) (> w (long @&MAXLNGTH))) s-str (str s-str (apply str (repeat (clojure.core/- w (count s-str)) fill-c)))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- lexical [x y n1 test] (let [b (gtstg y (inc (long n1))) a (gtstg x n1)] (when (test (compare a b)) ε)))
 (defn LEQ ([] (LEQ ε ε)) ([x] (LEQ x ε)) ([x y & _] (lexical x y 122 zero?)))
