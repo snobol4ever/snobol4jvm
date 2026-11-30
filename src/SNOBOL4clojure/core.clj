@@ -3790,7 +3790,8 @@
             OUTPUT
                 (let [[name-arg unit filename] args]
                     (io-arguments! unit filename 157 158)
-                    (when-some [r (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159)] (swap! <DETACHED> disj (channel-variable name-arg)) r))
+                    (when-some [r (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159)]
+                        (let [v (channel-variable name-arg)] (swap! <DETACHED> disj v) (when-some [[_ x] (find @<VARS> v)] (when-not (contains? @<ASSOC-LAST> v) (swap! <ASSOC-LAST> assoc v x))) r)))
             ENDFILE
                 (let [u (unit-name! (first args) 96)]
                     (cond
