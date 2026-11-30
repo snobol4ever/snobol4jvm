@@ -666,6 +666,7 @@
 (defn- pattern-operands! [args] (let [v (vec args) n (count v)] (pattern-argument (v (dec n)) 5) (doseq [i (range (clojure.core/- n 2) -1 -1)] (pattern-argument (v i) 6))))
 (defn $ ([n] ($$ n)) ([x y] (x-2 'CAPTURE-IMM x y)) ([x y & zs] (x-n 'CAPTURE-IMM x y zs)))
 (defn . ([x] (NAME. x)) ([x y] (x-2 'CAPTURE-COND x y)) ([x y & zs] (x-n 'CAPTURE-COND x y zs)))
+(defn- deferred-value [d] (loop [v ((second d))] (if (and (deferred-arg? v) (fn? (second v))) (recur ((second v))) v)))
 (defn- real->integer [x] (let [lo (double Long/MIN_VALUE)] (if (and (<= lo x) (< x (clojure.core/- lo))) (let [i (long x)] (when-not (clojure.core/= i 2147483648) i)) Long/MIN_VALUE)))
 (defn sign-then-blanks? [x] (and (string? x) (boolean (re-matches #"[ \t]*[+-][ \t]+" x))))
 (defn- ftz ^double [^double x] (if (< (Math/abs x) Double/MIN_NORMAL) (clojure.core/* x 0.0) x))
@@ -717,7 +718,7 @@
     (let [n (integer-of I)]
         (cond (nil? n) (throw (ex-info (error-message bad) {:snobol/error bad})) (or (neg? n) (> n 16777216)) (throw (ex-info (error-message big) {:snobol/error big})) :else (list op n))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- int-pattern-of [op I [bad big ebad ebig]] (if (deferred-arg? I) (deferred-pattern (fn [] (when-some [v ((second I))] (int-pattern op v ebad ebig)))) (int-pattern op I bad big)))
+(defn- int-pattern-of [op I [bad big ebad ebig]] (if (deferred-arg? I) (deferred-pattern (fn [] (when-some [v (deferred-value I)] (int-pattern op v ebad ebig)))) (int-pattern op I bad big)))
 (defn LEN [I] (int-pattern-of 'LEN# I [120 121 47 48]))
 (defn POS [I] (int-pattern-of 'POS# I [162 163 50 51]))
 (defn RPOS [I] (int-pattern-of 'RPOS# I [185 186 52 53]))
@@ -759,7 +760,7 @@
     [S err]
     (let [s (if (or (string? S) (number? S) (and (instance? NAME S) (symbol? (.n ^NAME S)))) (sstr S) "")] (if (seq s) (charset s) (throw (ex-info (error-message err) {:snobol/error err})))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- set-pattern-of [op S bad ebad] (if (deferred-arg? S) (deferred-pattern (fn [] (when-some [v ((second S))] (list op (set-of v ebad))))) (list op (set-of S bad))))
+(defn- set-pattern-of [op S bad ebad] (if (deferred-arg? S) (deferred-pattern (fn [] (when-some [v (deferred-value S)] (list op (set-of v ebad))))) (list op (set-of S bad))))
 (defn ANY [S] (set-pattern-of 'ANY$ S 59 43))
 (defn BREAK [S] (set-pattern-of 'BREAK$ S 69 44))
 (defn BREAKX [S] (set-pattern-of 'BREAKX# S 70 45))
