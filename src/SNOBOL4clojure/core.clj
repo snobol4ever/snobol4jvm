@@ -2851,6 +2851,8 @@
                 (and (integer? n) (clojure.core/= -3 n)) (throw (ex-info "exit" {:snobol/signal :exit :snobol/rc 0}))
                 :else (throw (ex-info (error-message 105) {:snobol/error 105}))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn source-records [^String s] (string/join "\n" (map (fn [^String l] (if (> (count l) 1024) (subs l 0 1024) l)) (string/split s #"\n" -1))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn preprocess-includes*
     [src search-path seen]
     (let [include-re #"^-INCLUDE\s+['\"]([^'\"]+)['\"]"]
@@ -2863,7 +2865,7 @@
                             (nil? found) (recur (rest lines) (conj out line) (conj seen (string/trim fname)) cards (inc ph))
                             :else
                                 (let [
-                                      text (slurp found :encoding "ISO-8859-1")
+                                      text (source-records (slurp found :encoding "ISO-8859-1"))
                                       [body seen' inner] (preprocess-includes* text (distinct (cons (.getParent found) search-path)) (conj seen (string/trim fname)))
                                       last-line (let [ls (string/split text #"\r?\n" -1)] (last (if (and (next ls) (clojure.core/= "" (peek ls))) (pop ls) ls)))
                                       stale? (boolean (and last-line (or (string/starts-with? last-line "*") (re-find #";[ \t]*(\*[^'\"]*)?$" last-line))))]
@@ -4707,7 +4709,7 @@
                       :else [engine u as]))
           [file & prog-args] args]
         (when (or (nil? file) (not (#{"interp" "compiled"} engine))) (binding [*out* *err*] (println "Usage: lein run [--engine interp|compiled] <file.sno>")) (System/exit 1))
-        (let [src (slurp file :encoding "ISO-8859-1") dir (or (.getParent (java.io.File. ^String file)) ".")]
+        (let [src (source-records (slurp file :encoding "ISO-8859-1")) dir (or (.getParent (java.io.File. ^String file)) ".")]
             (let [
                   sink (some-> (or *list-sink* (System/getenv "SCRIP_SNO_LIST_SINK")) not-empty (java.io.FileWriter. java.nio.charset.StandardCharsets/ISO_8859_1))
                   listed (fn [f] (if sink (binding [*out* sink] (f) (flush)) (f)))
