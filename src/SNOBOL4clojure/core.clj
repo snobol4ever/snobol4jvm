@@ -2117,6 +2117,8 @@
 (def <NAMES> (atom #{}))
 (defn note-names! [names] (when (seq names) (swap! <NAMES> into names) (swap! <NAME-ORDER> (fn [m] (reduce (fn [m n] (let [n (str n)] (if (contains? m n) m (assoc m n (count m))))) m names)))))
 (def <FDEFS> (atom {}))
+(def ^:private opsyn-unary-names #{"+" "-" "*" "/" "^" "!" "?" "$" "." "%" "&" "@" "#" "|" "~" "="})
+(def ^:private opsyn-binary-names (conj opsyn-unary-names "**"))
 (defn- opsyn-key [spelling arity] (str spelling "/" arity))
 (defn APPLY [fname & fargs] (apply INVOKE (applied-function fname) fargs))
 (defn- str-arg ^String [x n] (gtstg x n))
@@ -3728,6 +3730,8 @@
                                       :else (long v))))
                       _
                           (cond
+                              (and n (<= 1 n 2) (not ((if (clojure.core/= 1 n) opsyn-unary-names opsyn-binary-names) (when (or (string? new-arg) (instance? NAME new-arg)) new-name))))
+                                  (fail! 156 "OPSYN first arg is not correct operator name")
                               (or (clojure.core/= "" new-name) (not (or (string? new-arg) (number? new-arg) (instance? NAME new-arg)))) (fail! 155 "OPSYN first arg is not natural variable name")
                               (or (clojure.core/= "" old-name) (not (or (string? old-arg) (number? old-arg) (instance? NAME old-arg)))) (fail! 154 "OPSYN second arg is not natural variable name")
                               (or (nil? n) (zero? n)) (when (contains? system-functions new-name) (fail! 248 "attempted redefinition of system function"))
