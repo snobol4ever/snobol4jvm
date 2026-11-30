@@ -481,6 +481,8 @@
 (defn NSPAN [S] (if (deferred-arg? S) (deferred-pattern (fn [] (NSPAN (str ((second S)))))) (list 'NSPAN$ (charset S))))
 (def BOL (list 'BOL#))
 (def EOL (list 'EOL#))
+(def <DETACHED> (atom #{}))
+(def <VARS> (atom {}))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- read-raw
     [^java.io.Reader rdr n]
@@ -529,7 +531,6 @@
             r
             (let [r (try (java.io.BufferedReader. (java.io.InputStreamReader. (java.io.FileInputStream. ^String dev) "ISO-8859-1")) (catch Exception _ nil))] (reset! terminal-cache [dev r]) r))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(def <VARS> (atom {}))
 (def protected-variables '#{ABORT ARB BAL FAIL FENCE REM SUCCEED})
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private builtin-names
@@ -583,6 +584,7 @@
     [N]
     (let [sym (symbol (name N))]
         (cond
+            (@<DETACHED> sym) (if-let [v (find @<VARS> sym)] (val v) ε)
             (clojure.core/= :input (:type (get @<CHANNELS> sym)))
                 (let [ch (get @<CHANNELS> sym) line (try (channel-read ch) (catch Exception _ nil)) v (cond (nil? line) nil (:raw ch) line :else (input-record line (:maxlen ch)))]
                     (when (some? v) (swap! <ASSOC-LAST> assoc sym v))
@@ -3571,7 +3573,7 @@
                                         (fn? container) (when (container (first ks) r) r)
                                         (and (symbol? container-sym) (not (:subscript (meta N)))) (throw (ex-info "undefined function called" {:snobol/error 22}))
                                         :else (throw (ex-info "subscripted operand is not table or array" {:snobol/error 235}))))
-                            (contains? #{'OUTPUT 'TERMINAL 'INPUT} N)
+                            (and (contains? #{'OUTPUT 'TERMINAL 'INPUT} N) (not (@<DETACHED> N)))
                                 (let [out-val (concat-value r)]
                                     (swap! <ASSOC-LAST> assoc N out-val)
                                     (when (and (clojure.core/= N 'OUTPUT) (not (zero? (long @&OUTPUT)))) (println (output-text out-val)))
@@ -3781,8 +3783,14 @@
             LGT (LGT (first args) (second args))
             ARG (arg-or-local args :params 63 "ARG first argument is not program function name" 62 "ARG second argument is not integer")
             LOCAL (arg-or-local args :locals 135 "LOCAL first arg is not a program function name" 134 "LOCAL second argument is not integer")
-            INPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 113 114) (io-named! (open-input-channel! (channel-variable name-arg) unit filename) name-arg 115))
-            OUTPUT (let [[name-arg unit filename] args] (io-arguments! unit filename 157 158) (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159))
+            INPUT
+                (let [[name-arg unit filename] args]
+                    (io-arguments! unit filename 113 114)
+                    (when-some [r (io-named! (open-input-channel! (channel-variable name-arg) unit filename) name-arg 115)] (swap! <DETACHED> disj (channel-variable name-arg)) r))
+            OUTPUT
+                (let [[name-arg unit filename] args]
+                    (io-arguments! unit filename 157 158)
+                    (when-some [r (io-named! (open-output-channel! (channel-variable name-arg) unit filename) name-arg 159)] (swap! <DETACHED> disj (channel-variable name-arg)) r))
             ENDFILE
                 (let [u (unit-name! (first args) 96)]
                     (cond
@@ -3793,7 +3801,10 @@
                 (let [
                       v (if (null-arg? (first args)) (throw (ex-info (error-message 87) {:snobol/error 87})) (unit-name! (first args) 87))
                       sym (cond (symbol? v) v (instance? NAME v) (symbol (str (.n ^NAME v))) :else (symbol (str v)))]
-                    (do (swap! <CHANNELS> dissoc sym) ε))
+                    (when (#{'INPUT 'OUTPUT 'TERMINAL} sym) (when-not (@<DETACHED> sym) (snobol-set! sym (get @<ASSOC-LAST> sym ε))) (swap! <DETACHED> conj sym))
+                    (swap! <ASSOC-LAST> dissoc sym)
+                    (swap! <CHANNELS> dissoc sym)
+                    ε)
             REWIND (let [u (unit-name! (first args) 172)] (if (null-arg? u) (throw (ex-info (error-message 173) {:snobol/error 173})) (rewind-channel! u)))
             EXIT (apply-builtin EXIT args)
             CODE
@@ -4087,6 +4098,7 @@
         (reset! <ARGI> 0)
         (reset! <PRIMS-READ> #{})
         (reset! <NAMES> #{})
+        (reset! <DETACHED> #{})
         (reset! <NAME-ORDER> {})
         (reset! <ETRACES> [])
         (reset! <PRNMV> nil)
