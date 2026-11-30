@@ -245,7 +245,18 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn REPLACE
     [n p replacement]
-    (let [s (gtstg (if (list? n) (apply INVOKE (or (:container (meta n)) (first n)) (rest n)) (rd n)) 241) r (find-match s p)]
+    (let [s
+              (gtstg
+                  (if
+                      (list? n)
+                      (let [h (or (:container (meta n)) (first n))]
+                          (cond
+                              (or (table? h) (array? h)) (apply INVOKE 'ITEM h (rest n))
+                              (and (:subscript (meta n)) (not (symbol? h))) (throw (ex-info (error-message 235) {:snobol/error 235}))
+                              :else (apply INVOKE h (rest n))))
+                      (rd n))
+                  241)
+          r (find-match s p)]
         (if r
             (let [result (str (subs s 0 (r 0)) (sstr (replacement)) (subs s (r 1)))]
                 (when (> (count result) (long @&MAXLNGTH)) (throw (ex-info "string length exceeds value of maxlngth keyword" {:snobol/error 205})))
@@ -387,7 +398,12 @@
         (pair? t '&) (q t)
         :else (list* 'place (if (symbol? (first t)) (q (first t)) (gen (first t))) (meta t) (map gen (rest t)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- gen-subject [t] (cond (pair? t '$) (list 'indirect (gen (second t))) (and (list? t) (not= '& (first t))) (list* 'element-of (q (first t)) (meta t) (map gen (rest t))) :else (q t)))
+(defn- gen-subject
+    [t]
+    (cond
+        (pair? t '$) (list 'indirect (gen (second t)))
+        (and (list? t) (not= '& (first t))) (list* 'element-of (if (seq? (first t)) (gen (first t)) (q (first t))) (meta t) (map gen (rest t)))
+        :else (q t)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- gen-name
     [x]

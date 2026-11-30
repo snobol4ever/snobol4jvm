@@ -3624,7 +3624,17 @@
             ?=
                 (let [
                       [n p R] args
-                      subject (gtstg (if (list? n) (apply INVOKE (or (:container (meta n)) (first n)) (rest n)) (let [v ($$ n)] (when (pos? (long @&TRACE)) (fire-access! n v)) v)) 241)
+                      subject
+                          (gtstg
+                              (if
+                                  (list? n)
+                                  (let [h (or (:container (meta n)) (first n))]
+                                      (cond
+                                          (or (table? h) (array? h)) (apply INVOKE 'ITEM h (rest n))
+                                          (and (:subscript (meta n)) (not (symbol? h))) (throw (ex-info (error-message 235) {:snobol/error 235}))
+                                          :else (apply INVOKE h (rest n))))
+                                  (let [v ($$ n)] (when (pos? (long @&TRACE)) (fire-access! n v)) v))
+                              241)
                       pat (pattern-argument p 240)]
                     (when-let [[start end] (SEARCH subject pat)]
                         (when-some [r (EVAL! R)]
@@ -4051,7 +4061,7 @@
                                   N'
                                       (cond
                                           (and (list? N) (equal (first N) '$) (clojure.core/= 2 (count N))) (when-some [v (EVAL! (second N))] (indirect-target v))
-                                          (and (list? N) (not (equal (first N) '&))) (when-some [ks (eval-operands (rest N))] (with-meta (apply list (first N) ks) (meta N)))
+                                          (and (list? N) (not (equal (first N) '&))) (element-target N)
                                           :else N)]
                                 (when N' (when-some [p (EVAL! P)] (INVOKE '?= N' p R))))
                         (and (equal op '&) (clojure.core/= 1 (count parms)) (pattern-keywords (str (first parms)))) ((pattern-keywords (str (first parms))))
