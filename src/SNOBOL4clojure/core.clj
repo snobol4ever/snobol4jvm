@@ -3855,16 +3855,18 @@
             REWIND (let [u (unit-name! (first args) 172)] (if (null-arg? u) (throw (ex-info (error-message 173) {:snobol/error 173})) (rewind-channel! u)))
             EXIT (apply-builtin EXIT args)
             CODE
-                (let [src (str (first args)) compile-f (ns-resolve 'SNOBOL4clojure.core 'CODE-block)]
-                    (when-not compile-f (throw (ex-info "CODE: compiler not loaded" {:snobol/signal :error})))
-                    (let [entry (try (compile-f src) (catch Exception e (throw (ex-info (.getMessage e) {:snobol/signal :error}))))]
-                        (if
-                            (map? entry)
+                (let [x (first args) src (str x) compile-f (ns-resolve 'SNOBOL4clojure.core 'CODE-block)]
+                    (when
+                        (or (nil? x) (string? x) (number? x) (instance? NAME x) (instance? CodeBlock x))
+                        (when-not compile-f (throw (ex-info "CODE: compiler not loaded" {:snobol/signal :error})))
+                        (let [entry (try (compile-f src) (catch Exception e (throw (ex-info (.getMessage e) {:snobol/signal :error}))))]
                             (if
-                                (and (pos? (long @&ERRLIMIT)) @<SETEXIT>)
-                                (do (compiled! false) (throw (ex-info (error-message (:error entry)) {:snobol/error (:error entry)})))
-                                (compile-failed! (:error entry) (error-message (:error entry))))
-                            (when (some? entry) (compiled! true) (->CodeBlock entry)))))
+                                (map? entry)
+                                (if
+                                    (and (pos? (long @&ERRLIMIT)) @<SETEXIT>)
+                                    (do (compiled! false) (throw (ex-info (error-message (:error entry)) {:snobol/error (:error entry)})))
+                                    (compile-failed! (:error entry) (error-message (:error entry))))
+                                (when (some? entry) (compiled! true) (->CodeBlock entry))))))
             (let [raw-f (if (symbol? op) ($$fn op) op) f (if (instance? NAME raw-f) ($$ (symbol (str (.n raw-f)))) raw-f) f (if (fn? f) f (get @<FUNS> (str op) f))]
                 (cond
                     (table? f) (table-get f (table-subscript args))
