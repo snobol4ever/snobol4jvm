@@ -2247,7 +2247,12 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn clear-vars!
     [s]
-    (let [kept (into #{} (comp (map clojure.string/trim) (remove empty?) (map symbol)) (clojure.string/split (sstr s) #",")) null (fn [m] (reduce-kv (fn [m k _] (if (kept k) m (assoc m k ""))) m m))]
+    (let [
+          s (gtstg s 71)
+          names (when-not (clojure.core/= "" s) (mapv blank-trim (clojure.string/split s #"," -1)))
+          _ (when (some empty? names) (throw (ex-info (error-message 72) {:snobol/error 72})))
+          kept (into #{} (map symbol) names)
+          null (fn [m] (reduce-kv (fn [m k _] (if (kept k) m (assoc m k ""))) m m))]
         (swap! <VARS> null)
         (swap! <ASSOC-LAST> null)
         ""))
