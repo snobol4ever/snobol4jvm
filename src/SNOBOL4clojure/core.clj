@@ -2070,6 +2070,29 @@
         (:label entry)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn ?= ([n s p] (match-replace n s p)))
+(defn- proto-error [n] (throw (ex-info (error-message n) {:snobol/error n})))
+(defn- prototype-string [x not-string null] (let [s (gtstg x not-string)] (when (clojure.core/= "" s) (proto-error null)) s))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- xscan
+    [^String s pos d1 d2]
+    (let [n (count s) i (loop [i (long pos)] (cond (>= i n) nil (let [c (.charAt s i)] (or (clojure.core/= c d1) (clojure.core/= c d2))) i :else (recur (inc i))))]
+        [(clojure.string/replace (subs s pos (or i n)) #"^[ \t]+|[ \t]+$" "") (cond (nil? i) 0 (clojure.core/= (.charAt s (long i)) d1) 1 :else 2) (if i (inc (long i)) n)]))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- define-prototype
+    [x]
+    (let [s (prototype-string x 81 82) [fname c p] (xscan s 0 \( \()]
+        (when (zero? (long c)) (proto-error 83))
+        (when (clojure.core/= "" fname) (proto-error 84))
+        (let [[params p]
+                  (loop [ps [] p p]
+                      (let [[t c p] (xscan s p \) \,)]
+                          (cond (zero? (long c)) (proto-error 85) (clojure.core/= "" t) (if (empty? ps) [ps p] (recur ps p)) (clojure.core/= 2 c) (recur (conj ps t) p) :else [(conj ps t) p])))
+              locals
+                  (loop [ls [] p p]
+                      (let [[t c p] (xscan s p \, \,)]
+                          (cond (and (clojure.core/= "" t) (zero? (long c))) ls (clojure.core/= "" t) (recur ls p) (zero? (long c)) (conj ls t) :else (recur (conj ls t) p))))]
+            [fname params locals])))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- saved-value [sym] (if (output-associated? sym) (get @<ASSOC-LAST> sym) (reference sym)))
 (def ^:dynamic *eval-block* nil)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2631,16 +2654,15 @@
 (defn SORT ([A] (SORT A nil)) ([A col] (sort-any A col false)))
 (defn RSORT ([A] (RSORT A nil)) ([A col] (sort-any A col true)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- parse-data-spec
-    [S]
-    (let [s (clojure.string/trim S) lp (.indexOf ^String s "(") rp (.lastIndexOf ^String s ")")]
-        (when
-            (and (> lp 0) (>= rp (inc lp)))
-            (let [
-                  type-name (.substring ^String s 0 lp)
-                  fields-str (.substring ^String s (inc lp) rp)
-                  fields (if (clojure.string/blank? fields-str) [] (mapv (comp clojure.string/trim) (clojure.string/split fields-str #",")))]
-                [type-name fields]))))
+(defn- data-prototype
+    [x]
+    (let [s (prototype-string x 75 76) [tname c p] (xscan s 0 \( \()]
+        (when (zero? (long c)) (proto-error 77))
+        (when (clojure.core/= "" tname) (proto-error 78))
+        (loop [fs [] p p]
+            (let [[t c p] (xscan s p \) \,)] (cond (zero? (long c)) (proto-error 79) (clojure.core/= "" t) (proto-error 80) (clojure.core/= 2 c) (recur (conj fs t) p) :else [tname (conj fs t)])))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- parse-data-spec [S] (data-prototype S))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- field-slot
     [f inst]
@@ -3613,18 +3635,7 @@
             DEFINE
                 (let [
                       [proto entry-arg] args
-                      lp (.indexOf ^String proto "(")
-                      rp (.indexOf ^String proto ")")
-                      fname (if (>= lp 0) (.substring ^String proto 0 lp) proto)
-                      inner (if (and (>= lp 0) (>= rp 0)) (.substring ^String proto (inc lp) rp) "")
-                      after-rp (if (>= rp 0) (.substring ^String proto (inc rp)) "")
-                      params (if (clojure.string/blank? inner) [] (mapv clojure.string/trim (clojure.string/split inner #",")))
-                      locals
-                          (if
-                              (clojure.string/blank? after-rp)
-                              []
-                              (let [s (-> after-rp clojure.string/trim (clojure.string/replace #"^," ""))]
-                                  (filterv (complement clojure.string/blank?) (mapv clojure.string/trim (clojure.string/split s #",")))))
+                      [fname params locals] (define-prototype proto)
                       f-sym (symbol fname)
                       entry
                           (if
