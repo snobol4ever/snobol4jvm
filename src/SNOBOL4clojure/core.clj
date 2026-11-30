@@ -1874,6 +1874,7 @@
                                         (or
                                             (and (folded-operators op) (<= 1 (count args) 2) (not (and (clojure.core/= '/ op) (clojure.core/= 1 (count args)))))
                                             (and (clojure.core/= '| op) (<= 2 (count args)))
+                                            (and (clojure.core/= '? op) (clojure.core/= 1 (count args)))
                                             (and (folded-functions op) (not (:subscript (meta n))))))
                                     (let [v (eval! n)] (if (nil? v) [false nil] [true v]))
                                     [false nil]))))
