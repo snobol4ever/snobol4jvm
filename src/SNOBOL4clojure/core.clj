@@ -3894,8 +3894,16 @@
     [X]
     (and (list? X) (symbol? (first X)) (contains? @<FUNS> (name (first X))) (not (:data (meta (get @<FUNS> (name (first X)))))) (let [v (reference (first X))] (not (or (table? v) (array? v))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- assign-to [target v] (INVOKE '= target v))
 (defn array-in-bounds? [arr idx-vec] (some? (array-check-bounds arr idx-vec)))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn element-name
+    [h v ks]
+    (cond
+        (or (table? v) (array? v)) (when (or (table? v) (array-in-bounds? v (vec ks))) (with-meta (apply list h ks) {:container v}))
+        (symbol? h) (throw (ex-info (error-message 235) {:snobol/error 235}))
+        :else (apply list h ks)))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- assign-to [target v] (INVOKE '= target v))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- capture-target
     [N]
@@ -3977,7 +3985,7 @@
                                                     (let [v (when (symbol? (first x)) (reference (first x)))]
                                                         (if
                                                             (or (table? v) (array? v) (:subscript (meta x)) (not (symbol? (first x))))
-                                                            (NAME. (cond-> (apply list (first x) ks) (or (table? v) (array? v)) (with-meta {:container v})))
+                                                            (when-some [t (element-name (first x) v ks)] (NAME. t))
                                                             (when-some [t (call-by-name (first x) ks)] (NAME. t)))))
                                             :else (NAME. x)))
                                     (let [[P N] parms] (when-some [p (EVAL! P)] (when-some [t (capture-target N)] (INVOKE '. p t))))))

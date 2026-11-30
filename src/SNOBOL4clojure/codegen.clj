@@ -5,7 +5,7 @@
                  &FILE &LASTLINE &LINE &STCOUNT &STLIMIT &FNCLEVEL &PROFILE &ERRTYPE end-statement! dispatch-special! special-targets protected-variables <CODE> <STNO> <LABL> <DIAGNOSTICS> <ERRSERIAL>
                  block-end compile-error dropped capture-target pattern-argument snobol-set! prim-fns BREAKX$ error-message array? table? trap matching overrun stlimit-over? <ST-DEAD> fire-keyword!
                  fire-label! statement-trace-active? stcount-traced? program-fn fatal-error STNO textless? &ERRLIMIT system-labels failure-point table-get table-subscript array-get array-in-bounds?
-                 call-form? reference indirect-target call-by-name name-string unused-unary-ops unused-binary-ops protected-store! pattern-keywords primitive-pattern]]
+                 call-form? reference indirect-target call-by-name name-string unused-unary-ops unused-binary-ops protected-store! pattern-keywords primitive-pattern element-name]]
     (intern *ns* (with-meta s {:private true}) (var-get (ns-resolve 'SNOBOL4clojure.core s))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private core-fence (var-get (ns-resolve 'SNOBOL4clojure.core 'FENCE)))
@@ -95,10 +95,7 @@
                 (cond (instance? SNOBOL4clojure.core.NameResult r) (named (:target r)) (nil? r) (fail) :else (throw (ex-info "function called by name returned a value" {:snobol/error 21}))))
         (seq ks)
             (let [h (first x) v (when (symbol? h) (reference h))]
-                (if
-                    (or (table? v) (array? v) (:subscript (meta x)) (not (symbol? h)))
-                    (named (cond-> (apply list h ks) (or (table? v) (array? v)) (with-meta {:container v})))
-                    (named (some! (call-by-name h ks)))))
+                (if (or (table? v) (array? v) (:subscript (meta x)) (not (symbol? h))) (named (some! (element-name h v ks))) (named (some! (call-by-name h ks)))))
         :else (named x)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- pair? [x op] (and (list? x) (= op (first x)) (= 2 (count x))))
