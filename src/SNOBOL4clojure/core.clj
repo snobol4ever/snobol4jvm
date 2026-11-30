@@ -2733,9 +2733,9 @@
 (defn- arg-or-local
     [[fname n] k e1 t1 e2 t2]
     (let [
+          i (let [v (num n)] (if (and (number? v) (not (and (double? v) (Double/isNaN v)))) (long v) (throw (ex-info t2 {:snobol/error e2}))))
           meta (get @<FDEFS> (name-string fname))
-          _ (when-not meta (throw (ex-info t1 {:snobol/error e1})))
-          i (let [v (num n)] (if (and (number? v) (not (and (double? v) (Double/isNaN v)))) (long v) (throw (ex-info t2 {:snobol/error e2}))))]
+          _ (when-not meta (throw (ex-info t1 {:snobol/error e1})))]
         (when-some [p (when (<= 1 i (count (k meta))) (nth (k meta) (dec i)))] (NAME. (symbol p)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn LOCAL [fname n] (when-let [meta (get @<FDEFS> (str fname))] (when-some [p (nth (:locals meta) (dec (long n)) nil)] (NAME. (symbol p)))))
