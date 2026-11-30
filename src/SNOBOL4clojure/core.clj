@@ -91,12 +91,9 @@
     (or (and (or (seq? x) (vector? x)) (contains? #{"PATTERN" "EXPRESSION"} (DATATYPE x))) (and (instance? NAME x) (seq? (.n ^NAME x)) (clojure.core/= '& (first (.n ^NAME x))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn snobol-ident? [x y] (if (or (object-identity? x) (object-identity? y)) (identical? x y) (clojure.core/= x y)))
+(defn blank-trim [x] (clojure.string/replace (str x) #"^[ \t]+|[ \t]+\z" ""))
 (def ε "")
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn REAL
-    [x]
-    "Convert x to real (double), or return ε (fail) if not convertible."
-    (cond (float? x) x (number? x) (double x) :else (try (Double/parseDouble (clojure.string/trim (str x))) (catch Exception _ ε))))
+(defn REAL [x] "Convert x to real (double), or return ε (fail) if not convertible." (cond (float? x) x (number? x) (double x) :else (try (Double/parseDouble (blank-trim x)) (catch Exception _ ε))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def error-messages
     {
@@ -450,7 +447,7 @@
         (let [
               _ (unit-name! unit 291)
               fail (fn [n] (throw (ex-info (error-message n) {:snobol/error n})))
-              int-of (fn [x] (cond (or (nil? x) (clojure.core/= "" x)) 0 (integer? x) x (string? x) (let [t (clojure.string/trim x)] (when (re-matches #"[+-]?\d+" t) (Long/parseLong t)))))
+              int-of (fn [x] (cond (or (nil? x) (clojure.core/= "" x)) 0 (integer? x) x (string? x) (let [t (blank-trim x)] (when (re-matches #"[+-]?\d+" t) (Long/parseLong t)))))
               _ (when (or (nil? unit) (clojure.core/= "" unit)) (fail 292))
               ch (get @<CHANNELS> (when (or (integer? unit) (string? unit)) (int-of unit)))
               _ (when-not ch (fail 295))
@@ -674,7 +671,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn parse-real
     [s]
-    (when-let [[_ sg ^String ip point ex] (re-matches #"\s*([+-]?)(\d*)(?:\.(\d*))?(?:[eEdD]([+-]?\d+|[+-]?(?=\s)))?\s*" (str s))]
+    (when-let [[_ sg ^String ip point ex] (re-matches #"[ \t]*([+-]?)(\d*)(?:\.(\d*))?(?:[eEdD]([+-]?\d+|[+-]?(?=[ \t])))?[ \t]*" (str s))]
         (let [
               ^String fp (or point "")
               [n i]
@@ -703,7 +700,7 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- string->real
     [x]
-    (let [t (clojure.string/trim (str x))]
+    (let [t (blank-trim x)]
         (cond (or (clojure.core/= t "") (sign-then-blanks? x)) 0.0 (re-matches #"[+-]?\d+" t) (try (double (Long/parseLong t)) (catch NumberFormatException _ nil)) :else (parse-real (str x)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn integer-of
@@ -711,7 +708,7 @@
     (cond
         (integer? x) x
         (double? x) (real->integer x)
-        :else (let [t (clojure.string/trim (str x))] (if (re-matches #"[+-]?\d+" t) (try (Long/parseLong t) (catch NumberFormatException _ nil)) (when-some [d (string->real x)] (real->integer d))))))
+        :else (let [t (blank-trim x)] (if (re-matches #"[+-]?\d+" t) (try (Long/parseLong t) (catch NumberFormatException _ nil)) (when-some [d (string->real x)] (real->integer d))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- int-pattern
     [op I bad big]
@@ -776,7 +773,7 @@
         (nil? x) 0
         (double? x) x
         (integer? x) x
-        true (let [s (clojure.string/trim (str x))] (if (clojure.core/= s "") 0 (or (try (Long/parseLong s) (catch NumberFormatException _ nil)) (parse-real (str x)) ##NaN)))))
+        true (let [s (blank-trim x)] (if (clojure.core/= s "") 0 (or (try (Long/parseLong s) (catch NumberFormatException _ nil)) (parse-real (str x)) ##NaN)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- operand [x code msg] (let [n (num x)] (if (and (double? n) (Double/isNaN n) (not (double? x))) (throw (ex-info msg {:snobol/error code})) n)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2442,13 +2439,8 @@
 (defn SIN [x] (Math/sin (real-arg x 308 "SIN")))
 (defn SQRT [x] (let [d (real-arg x 313 "SQRT")] (if (neg? d) (real-error 314 "SQRT argument negative") (Math/sqrt d))))
 (defn TAN [x] (finite-or (Math/tan (real-arg x 309 "TAN")) 310 "TAN produced real overflow"))
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn INTEGER
-    [x]
-    "Convert x to integer, or return ε (fail) if not convertible."
-    (cond (integer? x) x (number? x) (long x) :else (try (Long/parseLong (clojure.string/trim (str x))) (catch Exception _ ε))))
-;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn integer-predicate [x] (cond (integer? x) ε (number? x) nil :else (when (re-matches #"|[+-]?[0-9]+" (clojure.string/trim (str x))) ε)))
+(defn INTEGER [x] "Convert x to integer, or return ε (fail) if not convertible." (cond (integer? x) x (number? x) (long x) :else (try (Long/parseLong (blank-trim x)) (catch Exception _ ε))))
+(defn integer-predicate [x] (cond (integer? x) ε (number? x) nil :else (when (re-matches #"|[+-]?[0-9]+" (blank-trim x)) ε)))
 (defn SIZE [s] (long (count (str-arg s 189))))
 (defn TRIM [s] (let [^String t (str-arg s 200)] (subs t 0 (loop [i (count t)] (if (and (pos? i) (#{\space \tab} (.charAt t (dec i)))) (recur (dec i)) i)))))
 (defn- int-arg [x err] (if-some [n (integer-of x)] n (throw (ex-info "argument is not integer" {:snobol/error err}))))
@@ -2501,7 +2493,7 @@
             (clojure.core/= from to) x
             (clojure.core/= to "NUMERIC") (cond (number? x) x (string? x) (let [n (num x)] (when-not (and (double? n) (Double/isNaN n)) n)) :else nil)
             (and (clojure.core/= from "STRING") (clojure.core/= to "INTEGER"))
-                (let [t (clojure.string/trim (str x))]
+                (let [t (blank-trim x)]
                     (if (sign-then-blanks? x) 0 (if (re-matches #"[+-]?\d+" t) (try (Long/parseLong t) (catch NumberFormatException _ nil)) (when-some [d (string->real x)] (real->integer d)))))
             (and (clojure.core/= from "STRING") (clojure.core/= to "REAL")) (string->real x)
             (and (clojure.core/= from "STRING") (clojure.core/= to "PATTERN")) (list 'SEQ (list 'LIT$ (str x)))
