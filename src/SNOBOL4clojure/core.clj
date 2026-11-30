@@ -2809,6 +2809,8 @@
                 (let [k (channel-key unit) ch (get @<CHANNELS> k) e (when (string? unit) (not-empty (System/getenv (clojure.string/trim unit))))]
                     (cond (and ch (clojure.core/= type (:type ch))) [k nil ch] e [k e nil] :else (bad))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- input-file ^java.io.File [^String file-str] (if (clojure.core/= "-" file-str) (java.io.File. "/dev/stdin") (channel-file file-str)))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn open-input-channel!
     [var-sym unit filename]
     (let [
@@ -2824,7 +2826,7 @@
                       (if
                           (clojure.string/starts-with? file-str "|")
                           (bad)
-                          (try (java.io.BufferedReader. (java.io.InputStreamReader. (java.io.FileInputStream. (channel-file file-str)) "ISO-8859-1")) (catch Exception _ nil)))
+                          (try (java.io.BufferedReader. (java.io.InputStreamReader. (java.io.FileInputStream. (input-file file-str)) "ISO-8859-1")) (catch Exception _ nil)))
                   :else (stdin-reader))]
         (cond
             shared (do (swap! <CHANNELS> assoc var-sym shared) ε)
@@ -2877,7 +2879,7 @@
         (cond
             (nil? ch) (throw (ex-info "rewind file does not exist" {:snobol/error 174}))
             (and (clojure.core/= :input (:type ch)) (:file ch))
-                (let [rdr (java.io.BufferedReader. (java.io.InputStreamReader. (java.io.FileInputStream. (channel-file (:file ch))) "ISO-8859-1")) ch' (assoc ch :reader rdr :at (atom 0))]
+                (let [rdr (java.io.BufferedReader. (java.io.InputStreamReader. (java.io.FileInputStream. (input-file (:file ch))) "ISO-8859-1")) ch' (assoc ch :reader rdr :at (atom 0))]
                     (try (.close ^java.io.BufferedReader (:reader ch)) (catch Exception _ nil))
                     (swap! <CHANNELS> assoc (:var ch) ch' (:unit ch) ch')
                     ε)
