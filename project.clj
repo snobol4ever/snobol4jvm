@@ -1,8 +1,8 @@
 (defproject SNOBOL4clojure "0.2.0"
   :description "SNOBOL4 pattern matching."
   :url ""
-  :license {:name "AGPL-3.0-or-later"
-            :url "https://www.gnu.org/licenses/agpl-3.0.html"}
+  :license {:name "MIT"
+            :url "https://opensource.org/licenses/MIT"}
   :dependencies [
     [org.clojure/clojure "1.10.3"]
     [org.clojure/tools.trace "0.7.11"]

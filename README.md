@@ -1,6 +1,6 @@
 # snobol4jvm
 
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Fleet suites](https://img.shields.io/badge/fleet%20suites-11%20of%2011%20at%20100%25-brightgreen)](#test-suite-coverage)
 [![lein test](https://img.shields.io/badge/lein%20test-2%2C295%20tests%20%2F%2074%20failures-orange)](#the-engines-own-unit-tests)
 
@@ -477,7 +477,7 @@ both implementations.
 
 ## License
 
-AGPL-3.0-or-later. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
 
 ---
 
