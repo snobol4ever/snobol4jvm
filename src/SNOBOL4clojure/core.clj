@@ -3877,7 +3877,7 @@
                         (or
                             (and (clojure.core/= 1 (count parms)) (contains? unused-unary-ops op) (nil? (get @<FUNS> (opsyn-key (unused-unary-ops op) 1))))
                             (and (clojure.core/= 2 (count parms)) (contains? unused-binary-ops op) (nil? (get @<FUNS> (opsyn-key (unused-binary-ops op) 2)))))
-                            (throw (ex-info "undefined operator referenced" {:snobol/error 29}))
+                            (when (eval-operands parms) (throw (ex-info "undefined operator referenced" {:snobol/error 29})))
                         (and (equal op '?) (clojure.core/= 1 (count parms)) (nil? (get @<FUNS> (opsyn-key "?" 1)))) (when-not (nil? (EVAL! (first parms))) ε)
                         (and
                             (or (and (clojure.core/= 2 (count parms)) (or (equal op '.) (equal op '$))) (and (clojure.core/= 1 (count parms)) (or (equal op '*) (equal op '?))))

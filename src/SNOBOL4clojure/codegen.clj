@@ -415,7 +415,7 @@
         (and (list? e) (symbol? (first e)))
             (let [[op & args] e n (count args)]
                 (cond
-                    (unused? op n) (list 'do (list 'operator! (opsyn-key (unused? op n) n)) (list* 'call (q op) (map gen args)))
+                    (unused? op n) (list 'let ['xs (cons 'list (map gen args))] (list 'operator! (opsyn-key (unused? op n) n)) (list 'apply 'call (q op) 'xs))
                     (and (= op '?) (= n 1)) (list 'INTERROGATE (gen (first args)))
                     (and (= op '.) (= n 1)) (gen-name (first args))
                     (and (= op '.) (= n 2)) (list 'CAPTURE (gen (first args)) (q (second args)))
