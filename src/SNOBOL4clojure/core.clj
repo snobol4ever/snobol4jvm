@@ -3789,7 +3789,14 @@
                 (let [[x t] args]
                     (if
                         (clojure.core/= "EXPRESSION" (if (zero? (long @&CASE)) (str t) (clojure.string/upper-case (str t))))
-                        (cond (deferred? x) x (string? x) (when-not (ends-in-mark? x) (when-some [ir (compile-expression x)] (expression-of ir))) (number? x) (expression-of x) :else (CONVERT x t))
+                        (cond
+                            (deferred? x) x
+                            (string? x)
+                                (when-not
+                                    (ends-in-mark? x)
+                                    (when-some [ir (binding [*raise-compile-errors* (boolean (and (pos? (long @&ERRLIMIT)) @<SETEXIT>))] (compile-expression x))] (expression-of ir)))
+                            (number? x) (expression-of x)
+                            :else (CONVERT x t))
                         (if (clojure.core/= "CODE" (str t)) (cond (instance? CodeBlock x) x (or (string? x) (number? x)) (INVOKE 'CODE (sstr x)) :else nil) (CONVERT x t))))
             COPY (COPY (first args))
             FIELD (FIELD (first args) (second args))
