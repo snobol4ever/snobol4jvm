@@ -438,6 +438,7 @@
 (def <CHANNELS> (atom {}))
 (def ^:dynamic *file-dir* nil)
 (defn- channel-file ^java.io.File [^String file-str] (let [f (java.io.File. file-str)] (if (and *file-dir* (not (.isAbsolute f))) (java.io.File. (str *file-dir*) file-str) f)))
+(defn- drain! [ch] (.flush ^java.io.PrintWriter (:writer ch)) (when-let [p ^java.io.ByteArrayOutputStream (:pending ch)] (.writeTo p ^java.io.OutputStream (:stream ch)) (.reset p)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn SET
     ([] (SET nil nil nil))
@@ -470,8 +471,7 @@
                                 (try (.close ^java.io.BufferedReader (:reader ch)) (catch Exception _ nil))
                                 (swap! <CHANNELS> assoc (:var ch) ch' (:unit ch) ch')
                                 to)))
-                (:stream ch)
-                    (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (.flush ^java.io.PrintWriter (:writer ch)) (let [to (target (.position fc) (.size fc))] (.position fc (long to)) to))
+                (:stream ch) (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (drain! ch) (let [to (target (.position fc) (.size fc))] (.position fc (long to)) to))
                 (and (zero? off) (clojure.core/= 1 wh)) (if-let [at (:at ch)] @at 0)
                 :else (fail 296)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2346,7 +2346,7 @@
                         (try (.close ^java.io.BufferedReader (:reader ch)) (catch Exception _ nil))
                         (swap! <CHANNELS> assoc (:var ch) ch' (:unit ch) ch')
                         ε)
-                (:stream ch) (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (.flush ^java.io.PrintWriter (:writer ch)) (.position fc (long (back (.position fc)))) ε)
+                (:stream ch) (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (drain! ch) (.position fc (long (back (.position fc)))) ε)
                 :else (fail 318 "backspace file does not permit backspace")))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn EJECT [] ε)
@@ -2844,6 +2844,22 @@
 (defn- channel-variable [name-arg] (cond (symbol? name-arg) name-arg (instance? NAME name-arg) (symbol (str (.n ^NAME name-arg))) :else (symbol (str name-arg))))
 (defn OUTPUT [] ε)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- spill!
+    [^java.io.OutputStream out ^java.io.ByteArrayOutputStream pending]
+    (let [n (.size pending)]
+        (when (>= n 1024) (let [a (.toByteArray pending) k (clojure.core/* 1024 (quot n 1024))] (.write out a 0 (int k)) (.reset pending) (.write pending a (int k) (int (clojure.core/- n k)))))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- block-stream
+    [^java.io.OutputStream out ^java.io.ByteArrayOutputStream pending]
+    (proxy
+        [java.io.OutputStream]
+        []
+        (write
+            ([b] (if (bytes? b) (.write pending ^bytes b 0 (alength ^bytes b)) (.write pending (int b))) (spill! out pending))
+            ([b off len] (.write pending ^bytes b (int off) (int len)) (spill! out pending)))
+        (flush [] nil)
+        (close [] (.writeTo pending out) (.reset pending) (.close out))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn open-output-channel!
     [var-sym unit filename]
     (let [
@@ -2853,14 +2869,23 @@
           file-str (when-not (clojure.string/blank? nm) nm)
           _ (when blank-in-name (bad))
           out (when (and file-str (not shared) (not (clojure.string/starts-with? file-str "|"))) (try (java.io.FileOutputStream. (channel-file file-str) (contains? opts \a)) (catch Exception _ nil)))
+          pending (when out (java.io.ByteArrayOutputStream. 1024))
           wtr
               (cond
                   shared nil
-                  file-str (if (clojure.string/starts-with? file-str "|") (bad) (when out (java.io.PrintWriter. (java.io.OutputStreamWriter. ^java.io.OutputStream out "ISO-8859-1"))))
+                  file-str
+                      (if
+                          (clojure.string/starts-with? file-str "|")
+                          (bad)
+                          (when out (java.io.PrintWriter. (java.io.OutputStreamWriter. ^java.io.OutputStream (block-stream out pending) "ISO-8859-1"))))
                   :else (java.io.PrintWriter. ^java.io.Writer (if (clojure.core/= 2 (get opts \f)) *err* *out*) true))]
         (cond
             shared (do (swap! <CHANNELS> assoc var-sym shared) ε)
-            wtr (let [ch (cond-> {:type :output :unit unit :var var-sym :writer wtr :file file-str} out (assoc :stream out))] (swap! <CHANNELS> assoc var-sym ch) (swap! <CHANNELS> assoc unit ch) ε))))
+            wtr
+                (let [ch (cond-> {:type :output :unit unit :var var-sym :writer wtr :file file-str} out (assoc :stream out :pending pending))]
+                    (swap! <CHANNELS> assoc var-sym ch)
+                    (swap! <CHANNELS> assoc unit ch)
+                    ε))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn close-channel!
     [key]
@@ -4853,7 +4878,9 @@
                                                                           (listed #(report! code text @&STCOUNT t0))))))
                                                           (catch StackOverflowError _
                                                               (let [text (error-message 246)] (reset! &ERRTYPE 246) (reset! &ERRTEXT text) (listed #(report! 246 text @&STCOUNT t0))))
-                                                          (finally (when (and (nil? @exit-code) (pos? (long @&DUMP))) (listed #(print (dump-text @&DUMP)))))))
+                                                          (finally
+                                                              (when (and (nil? @exit-code) (pos? (long @&DUMP))) (listed #(print (dump-text @&DUMP))))
+                                                              (doseq [ch (vals @<CHANNELS>) :when (and (map? ch) (:pending ch))] (try (drain! ch) (catch Exception _ nil))))))
                                                   (let [c (long (or @exit-code @&CODE)) c (if (neg? c) 0 (mod c 256))] (when (pos? c) c)))))))]
                 (flush)
                 (when sink (.close ^java.io.Writer sink))

@@ -322,7 +322,7 @@
         ;; Flush by closing
         (let [ch (get @<CHANNELS> 'LINER)
               wtr ^java.io.PrintWriter (:writer ch)]
-          (.flush wtr))
+          (.close wtr))
         (let [content (slurp (.getPath tmp))]
           (is (clojure.string/includes? content "line one") "First line written")
           (is (clojure.string/includes? content "line two") "Second line written"))
