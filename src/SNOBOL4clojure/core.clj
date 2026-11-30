@@ -1416,7 +1416,7 @@
                                     (if
                                         (and (:in-goto err) f2 (not (keyword? f2)))
                                         (throw (let [e (fatal-error 332)] (ex-info (ex-message e) (assoc (ex-data e) ::continued err))))
-                                        (let [etgt (computed-target f2)] (if etgt (do (goto! etgt) [(label-addr etgt) nil]) [(saddr (inc ((:at err) 0))) nil]))))
+                                        (if f2 (follow false {:F f2} nil (:at err)) [(saddr (inc ((:at err) 0))) nil])))
                                 (throw (fatal-error 37)))
                         (and err (clojure.core/= nm "ABORT"))
                             (let [e ^clojure.lang.ExceptionInfo (:ex err)]

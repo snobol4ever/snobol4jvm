@@ -305,6 +305,8 @@
         (and (list? t) (symbol? (first t)) (not (:subscript (meta t)))) (reached-by (first t) (mapv EVAL! (rest t)))
         :else t))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(declare follow)
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- exit
     [n tgt err]
     (let [thunk? (fn? tgt) tgt (if thunk? (value tgt) tgt) nm (when (or (keyword? tgt) (string? tgt) (symbol? tgt)) (name tgt))]
@@ -319,10 +321,7 @@
                         (if
                             (and (:in-goto err) f (not (keyword? f)))
                             (throw (let [e (fatal-error 332)] (ex-info (ex-message e) (assoc (ex-data e) :SNOBOL4clojure.core/continued err))))
-                            (let [t (computed-target f)]
-                                (if t
-                                    (do (when (special-targets t) (dispatch-special! t)) [(or (pc-of t) (throw (ex-info "goto undefined label" {:snobol/error 38}))) nil])
-                                    [(inc (long (pc-of (:at err)))) nil]))))
+                            (if f (let [t (if (keyword? f) f (fn [] (computed-target f)))] (follow (pc-of (:at err)) false nil t t)) [(inc (long (pc-of (:at err)))) nil])))
                     (throw (fatal-error 37)))
             (= nm "ABORT")
                 (if err
@@ -334,7 +333,6 @@
             (special-targets tgt) (dispatch-special! tgt)
             :else (let [pc (or (pc-of tgt) (throw (ex-info "goto undefined label" {:snobol/error 38})))] [(goto tgt pc) err]))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(declare follow)
 (defn- enter [label err n] (if (system-labels (name label)) (let [t (keyword (name label))] (follow n true err t t)) [(pc-of label) err]))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- follow
