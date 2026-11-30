@@ -4625,7 +4625,7 @@
                                                     (card c "SPACE")
                                                         (when
                                                             (and (:on @st) (not (open! st)))
-                                                            (let [k (if-let [[_ d] (re-find #"^-\S+\s+(\d+)" c)] (Long/parseLong d) 1)]
+                                                            (let [k (if-let [[_ d] (re-find #"^-\S+\s+(\d+)" c)] (max 1 (Long/parseLong d)) 1)]
                                                                 (if
                                                                     (< (clojure.core/+ (long (:on-page @st)) k) page-lines)
                                                                     (do (print (apply str (repeat k \newline))) (swap! st update :on-page clojure.core/+ k))
