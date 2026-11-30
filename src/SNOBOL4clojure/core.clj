@@ -2269,6 +2269,8 @@
     nil)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn COLLECT [] ε)
+(defn- int-arg [x err] (if-some [n (integer-of x)] n (throw (ex-info "argument is not integer" {:snobol/error err}))))
+(def <HEAP-BYTES> (atom 67108864))
 (defn- words-of-text [s] (quot (clojure.core/+ (count s) 7) 8))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn storage-words
@@ -2510,7 +2512,6 @@
 (defn integer-predicate [x] (cond (integer? x) ε (number? x) nil :else (when (re-matches #"|[+-]?[0-9]+" (blank-trim x)) ε)))
 (defn SIZE [s] (long (count (str-arg s 189))))
 (defn TRIM [s] (let [^String t (str-arg s 200)] (subs t 0 (loop [i (count t)] (if (and (pos? i) (#{\space \tab} (.charAt t (dec i)))) (recur (dec i)) i)))))
-(defn- int-arg [x err] (if-some [n (integer-of x)] n (throw (ex-info "argument is not integer" {:snobol/error err}))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn DUPL
     [x i]
@@ -3833,7 +3834,9 @@
                     (stoptr! nm ty)
                     ε)
             COLLECT
-                (do (System/gc) (let [free (clojure.core/- (quot (.maxMemory (Runtime/getRuntime)) 8) (storage-words)) want (num (first args))] (when-not (and (integer? want) (> want free)) free)))
+                (let [a (first args) want (if (or (nil? a) (clojure.core/= ε a)) 0 (int-arg a 73))]
+                    (System/gc)
+                    (let [free (clojure.core/- (quot (min (long @<HEAP-BYTES>) (.maxMemory (Runtime/getRuntime))) 8) (long (storage-words)))] (when-not (> (long want) free) free)))
             CLEAR (clear-vars! (first args))
             BACKSPACE (do (unit-name! (first args) 316) (apply-builtin BACKSPACE args))
             EJECT
@@ -4833,6 +4836,10 @@
                       (clojure.core/= "-u" (first as)) (recur engine (second as) (nnext as))
                       (and (first as) (re-matches #"-t\d+" (first as))) (do (reset! <WIDTH> (Long/parseLong (subs (first as) 2))) (recur engine u (next as)))
                       (and (first as) (re-matches #"-D\d+" (first as))) (do (reset! dump-switch (Long/parseLong (subs (first as) 2))) (recur engine u (next as)))
+                      (and (first as) (re-matches #"-d\d+[kmgKMG]?" (first as)))
+                          (let [[_ n m] (re-matches #"-d(\d+)([kmgKMG]?)" (first as))]
+                              (reset! <HEAP-BYTES> (clojure.core/* (Long/parseLong n) (long (case (clojure.string/lower-case m) "k" 1024 "m" 1048576 "g" 1073741824 1))))
+                              (recur engine u (next as)))
                       (and (first as) (re-matches #"-(?:[bfnelsx]+|[dsimt]\d+[kmgKMG]?)" (first as))) (recur engine u (next as))
                       :else [engine u as]))
           [file & prog-args] args]
