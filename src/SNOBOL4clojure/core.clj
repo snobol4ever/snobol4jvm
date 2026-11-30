@@ -481,6 +481,7 @@
 (defn NSPAN [S] (if (deferred-arg? S) (deferred-pattern (fn [] (NSPAN (str ((second S)))))) (list 'NSPAN$ (charset S))))
 (def BOL (list 'BOL#))
 (def EOL (list 'EOL#))
+(def ^"[J" sbl-stack (long-array 2))
 (def <DETACHED> (atom #{}))
 (def <VARS> (atom {}))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2098,6 +2099,8 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- saved-value [sym] (if (output-associated? sym) (get @<ASSOC-LAST> sym) (reference sym)))
 (def ^:dynamic *eval-block* nil)
+(def <STACK-BYTES> (atom 4194304))
+(def <GC-OVERFLOW> (atom false))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- function-line!
     [fname kind text & [caller-stno]]
@@ -3714,12 +3717,21 @@
                                  (snobol-set! f-sym ε)
                                  (doseq [i (range (count params))] (snobol-set! (symbol (params i)) (nth call-args i ε)))
                                  (doseq [l locals] (snobol-set! (symbol l) ε))
+                                 (let [^longs w sbl-stack frame (clojure.core/+ 64 (clojure.core/* 8 (clojure.core/+ (count all-saved) (aget w 1))))]
+                                     (when
+                                         (> (clojure.core/+ (aget w 0) frame 3216) (long @<STACK-BYTES>))
+                                         (when (<= frame 72) (reset! <GC-OVERFLOW> true))
+                                         (throw (ex-info (error-message 246) {:snobol/error 246 :snobol/abort true :fnclevel @&FNCLEVEL}))))
                                  (fire-call! fname (map #(reference (symbol %)) params))
                                  (when-not (contains? @<STNO> entry) (throw (ex-info (error-message 286) {:snobol/error 286})))
                                  (fire-keyword! "FNCLEVEL" (swap! &FNCLEVEL inc))
                                  (let [
                                        run-fn (ns-resolve 'SNOBOL4clojure.core 'RUN)
                                        d (inc (long *fp*))
+                                       ^longs w sbl-stack
+                                       used (aget w 0)
+                                       waiting (aget w 1)
+                                       _ (do (aset w 0 (clojure.core/+ used 64 (clojure.core/* 8 (clojure.core/+ (count all-saved) waiting)))) (aset w 1 0))
                                        outcome
                                            (try
                                                (when run-fn (binding [*fp* d *flprt* d *eval-block* nil] ((var-get run-fn) entry)))
@@ -3730,7 +3742,7 @@
                                                            (#{:return :freturn :nreturn} sig)
                                                            sig
                                                            (throw (if (contains? (ex-data e) :fnclevel) e (ex-info (ex-message e) (assoc (ex-data e) :fnclevel @&FNCLEVEL) e))))))
-                                               (finally (fire-keyword! "FNCLEVEL" (swap! &FNCLEVEL dec))))]
+                                               (finally (aset w 0 used) (aset w 1 waiting) (fire-keyword! "FNCLEVEL" (swap! &FNCLEVEL dec))))]
                                      (let [
                                            result ($$ f-sym)
                                            _ (reset! &RTNTYPE (case outcome :freturn "FRETURN" :nreturn "NRETURN" "RETURN"))
@@ -4157,7 +4169,13 @@
                                 (when args (deref-result (if opsyn-fn (apply opsyn-fn args) (apply INVOKE op args)))))))
             true E)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-(defn- eval-operands [operands] (loop [ops (seq operands) vals []] (if ops (let [v (EVAL! (first ops))] (when-not (nil? v) (recur (next ops) (conj vals v)))) vals)))
+(defn- eval-operands
+    [operands]
+    (let [^longs w sbl-stack base (aget w 1)]
+        (try
+            (loop [ops (seq operands) vals [] i 0] (if ops (do (aset w 1 (clojure.core/+ base i)) (let [v (EVAL! (first ops))] (when-not (nil? v) (recur (next ops) (conj vals v) (inc i))))) vals))
+            (finally (aset w 1 base)))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- name-of-call [X] (when-some [args (eval-operands (rest X))] (let [r (apply INVOKE (first X) args)] (when (instance? NameResult r) r))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn MATCH
@@ -4816,11 +4834,17 @@
 (def ^:dynamic *list-sink* nil)
 (def ^:private dump-switch (atom nil))
 (def ^:private exit-code (atom nil))
+(def ^:private default-stack-kb 4096)
+(defn- declared-stack-kb [] (or (try (let [v (Long/parseLong (System/getProperty "snobol4jvm.stack.kb"))] (when (pos? v) v)) (catch Exception _ nil)) default-stack-kb))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn -main
     [& args]
     (reset! <WIDTH> 120)
     (reset! dump-switch nil)
+    (reset! <STACK-BYTES> (clojure.core/* 1024 (long (declared-stack-kb))))
+    (reset! <GC-OVERFLOW> false)
+    (aset sbl-stack 0 0)
+    (aset sbl-stack 1 0)
     (reset! exit-code nil)
     (let [argv
               (loop [as args v [(System/getProperty "java.class.path")] switches? true]
@@ -4887,7 +4911,17 @@
                                                           (catch StackOverflowError _
                                                               (let [text (error-message 246)] (reset! &ERRTYPE 246) (reset! &ERRTEXT text) (listed #(report! 246 text @&STCOUNT t0))))
                                                           (finally
-                                                              (when (and (nil? @exit-code) (pos? (long @&DUMP))) (listed #(print (dump-text @&DUMP))))
+                                                              (cond
+                                                                  @<GC-OVERFLOW>
+                                                                      (when
+                                                                          (<= 1 (long @&DUMP) 3)
+                                                                          (listed
+                                                                              #(doseq [l
+                                                                                           (concat
+                                                                                               ["" "" "" "stack overflow in garbage collection"]
+                                                                                               (map first (drop 11 (report-lines 246 "" @&STCOUNT t0))))]
+                                                                                   (println l))))
+                                                                  (and (nil? @exit-code) (pos? (long @&DUMP))) (listed #(print (dump-text @&DUMP))))
                                                               (doseq [ch (vals @<CHANNELS>) :when (and (map? ch) (:pending ch))] (try (drain! ch) (catch Exception _ nil))))))
                                                   (let [c (long (or @exit-code @&CODE)) c (if (neg? c) 0 (mod c 256))] (when (pos? c) c)))))))]
                 (flush)
@@ -4895,8 +4929,6 @@
                 (when (integer? rc) rc)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private stack-factor 256)
-(def ^:private default-stack-kb 4096)
-(defn- declared-stack-kb [] (or (try (let [v (Long/parseLong (System/getProperty "snobol4jvm.stack.kb"))] (when (pos? v) v)) (catch Exception _ nil)) default-stack-kb))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- on-a-stack
     [kb f]
