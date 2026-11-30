@@ -3611,6 +3611,7 @@
                                  (doseq [i (range (count params))] (snobol-set! (symbol (params i)) (nth call-args i ε)))
                                  (doseq [l locals] (snobol-set! (symbol l) ε))
                                  (fire-call! fname (map #(reference (symbol %)) params))
+                                 (when-not (contains? @<STNO> entry) (throw (ex-info (error-message 286) {:snobol/error 286})))
                                  (fire-keyword! "FNCLEVEL" (swap! &FNCLEVEL inc))
                                  (let [
                                        run-fn (ns-resolve 'SNOBOL4clojure.core 'RUN)
