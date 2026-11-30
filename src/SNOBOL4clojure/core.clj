@@ -2647,7 +2647,7 @@
 (defn- sort-any
     [A col descending?]
     (cond
-        (table? A) (when-some [arr (table->array A true)] (sort-array arr col descending? true))
+        (table? A) (let [n @<OBJNO>] (try (when-some [arr (table->array A true)] (sort-array arr col descending? true)) (catch clojure.lang.ExceptionInfo e (reset! <OBJNO> n) (throw e))))
         (array? A) (sort-array A col descending? false)
         :else (throw (ex-info (error-message 256) {:snobol/error 256}))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
