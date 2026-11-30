@@ -2889,27 +2889,33 @@
     [s i]
     (let [i0 (skip-blanks s i)]
         (when (nil? (char-at s i0)) (fail-eos! 219 i0))
-        (loop [i i0 seen #{}]
+        (loop [i i0 seen #{} pend false]
             (let [i (skip-blanks s i) c (char-at s i)]
-                (when c
+                (if-not c
+                    (when pend (fail! 212 :none))
                     (let [[kind j] (case c (\S \s) [:S (skip-blanks s (inc i))] (\F \f) [:F (skip-blanks s (inc i))] [:G i]) o (char-at s j)]
                         (when-not (#{\( \< \[} o) (bad-goto! s j))
                         (let [
                               dup? (or (seen kind) (and (clojure.core/= kind :G) (seq seen)) (seen :G))
                               closer (case o \( \) \< \> \[ \])
                               k (skip-blanks s (inc j))
-                              _ (when (closes? closer (char-at s k)) (fail! (if dup? 218 212) (if (or dup? (not= o \()) k :none)))
+                              _ (when (and (closes? closer (char-at s k)) (or dup? (not= o \())) (fail! (if dup? 218 212) k))
+                              empty-goto (closes? closer (char-at s k))
                               k
-                                  (try
-                                      (expression s k {:closer closer :goto true})
-                                      (catch clojure.lang.ExceptionInfo e
-                                          (if
-                                              (and (clojure.core/= 226 (::error (ex-data e))) (clojure.core/= closer \)))
-                                              ((if (::eos (ex-data e)) fail-eos! fail!) 227 (::at (ex-data e)))
-                                              (throw e))))]
+                                  (if empty-goto k
+                                      (try
+                                          (expression s k {:closer closer :goto true})
+                                          (catch clojure.lang.ExceptionInfo e
+                                              (if
+                                                  (and (clojure.core/= 226 (::error (ex-data e))) (clojure.core/= closer \)))
+                                                  ((if (::eos (ex-data e)) fail-eos! fail!) 227 (::at (ex-data e)))
+                                                  (throw e)))))]
                             (cond
                                 (closes? closer (char-at s k))
-                                    (let [n (inc k) d (char-at s n)] (when dup? (fail! 218 k)) (when-not (or (nil? d) (blank? d) (#{\S \s \F \f \( \<} d)) (bad-goto! s n)) (recur n (conj seen kind)))
+                                    (let [n (inc k) d (char-at s n)]
+                                        (when dup? (fail! 218 k))
+                                        (when-not (or (nil? d) (blank? d) (#{\S \s \F \f \( \<} d)) (bad-goto! s n))
+                                        (recur n (conj seen kind) (or pend empty-goto)))
                                 (#{\: \;} (char-at s k)) (fail! (if (clojure.core/= closer \)) 227 228) k)
                                 (nil? (char-at s k)) (fail-eos! (if (clojure.core/= closer \)) 227 228) (loop [b k] (if (and (pos? b) (name-char? (char-at s (dec b)))) (recur (dec b)) b)))
                                 (#{\) \] \> \,} (char-at s k)) (stray! (char-at s k) k)
