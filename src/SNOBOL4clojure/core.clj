@@ -3872,7 +3872,11 @@
         (and (list? N) (equal (first N) '*) (clojure.core/= 2 (count N))) (let [X (second N)] (fn [x] (when-some [t (name-of X)] (assign-to t x))))
         (and (list? N) (symbol? (first N)) (not (:subscript (meta N))) (not (contains? value-operators (first N))) (let [v (reference (first N))] (not (or (table? v) (array? v)))))
             (when-some [args (eval-operands (rest N))] (when-some [t (call-by-name (first N) args)] (fn [x] (assign-to t x))))
-        (list? N) (let [t (element-target N) c (when (symbol? (first t)) ($$ (first t)))] (when-not (and (array? c) (not (array-in-bounds? c (vec (rest t))))) (fn [x] (assign-to t x))))
+        (list? N)
+            (when-some [t (element-target N)]
+                (let [h (first t) c (if (symbol? h) ($$ h) h)]
+                    (when-not (or (table? c) (array? c)) (throw (ex-info (error-message 235) {:snobol/error 235})))
+                    (when-not (and (array? c) (not (array-in-bounds? c (vec (rest t))))) (let [t (vary-meta t assoc :container c)] (fn [x] (assign-to t x))))))
         true N))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn protected-store! [sym val] (when (protected-variables (symbol (name sym))) (throw (ex-info (error-message 42) {:snobol/error 42}))) (snobol-set! sym val))
