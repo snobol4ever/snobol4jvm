@@ -3161,15 +3161,18 @@
                                             cont? (recur (clojure.core/+ i 2) (.append cur \space) stmts false false (inc i) (inc line) sl diags)
                                             :else (recur (inc i) (StringBuilder.) (conj stmts [s sl]) false false (inc i) (inc line) (inc line) diags))
                                         (let [blank? (blank-line? ls i) tail? (and (pos? (.length cur)) (clojure.core/= i (dec n)) (not (string/ends-with? (str src) "\n")))]
-                                            (recur
-                                                (inc i)
-                                                (StringBuilder.)
-                                                (if (or blank? tail?) (conj stmts [:blank line]) stmts)
-                                                false false
-                                                (inc i)
-                                                (inc line)
-                                                (inc line)
-                                                (if (and cont? (not blank?)) (conj diags [(inc line) 214]) diags)))))
+                                            (if
+                                                (and blank? cont?)
+                                                (recur (clojure.core/+ i 2) (.append (StringBuilder.) \space) stmts false false (inc i) (inc line) line diags)
+                                                (recur
+                                                    (inc i)
+                                                    (StringBuilder.)
+                                                    (if (or blank? tail?) (conj stmts [:blank line]) stmts)
+                                                    false false
+                                                    (inc i)
+                                                    (inc line)
+                                                    (inc line)
+                                                    (if (and cont? (not blank?)) (conj diags [(inc line) 214]) diags))))))
                             :else (recur (inc i) (.append cur ch) stmts in-sq in-dq ls line sl diags))))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def <DIAGNOSTICS> (atom []))
