@@ -495,23 +495,23 @@
     (let [sb (StringBuilder.)]
         (loop [n 0]
             (let [c (.read rdr)]
-                (cond
-                    (neg? c) (do (swap! at clojure.core/+ n) (when (pos? n) (str sb)))
-                    (== c 10) (do (swap! at clojure.core/+ n 1) (str sb))
-                    (== c 13) (do (.mark rdr 1) (if (== (.read rdr) 10) (swap! at clojure.core/+ n 2) (do (.reset rdr) (swap! at clojure.core/+ n 1))) (str sb))
-                    :else (do (.append sb (char c)) (recur (inc n))))))))
+                (cond (neg? c) (do (swap! at clojure.core/+ n) (when (pos? n) (str sb))) (== c 10) (do (swap! at clojure.core/+ n 1) (str sb)) :else (do (.append sb (char c)) (recur (inc n))))))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn read-record
+    [^java.io.Reader rdr]
+    (let [sb (StringBuilder.)] (loop [] (let [c (.read rdr)] (cond (neg? c) (when (pos? (.length sb)) (str sb)) (== c 10) (str sb) :else (do (.append sb (char c)) (recur)))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn channel-read
     [ch]
     (let [rdr ^java.io.BufferedReader (:reader ch) at (:at ch)]
-        (if-let [n (:raw ch)] (let [s (read-raw rdr n)] (when (and s at) (swap! at clojure.core/+ (count s))) s) (if at (read-line-counted rdr at) (.readLine rdr)))))
+        (if-let [n (:raw ch)] (let [s (read-raw rdr n)] (when (and s at) (swap! at clojure.core/+ (count s))) s) (if at (read-line-counted rdr at) (read-record rdr)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def ^:private record-length 1024)
 (def &TRIM (atom 1))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn input-record
     ([line] (input-record line nil))
-    ([line maxlen] (let [s (str line) n (or maxlen record-length) s (if (> (count s) n) (subs s 0 n) s)] (if (zero? (long @&TRIM)) s (clojure.string/replace s #"[ \t]+$" "")))))
+    ([line maxlen] (let [s (str line) n (or maxlen record-length) s (if (> (count s) n) (subs s 0 n) s)] (if (zero? (long @&TRIM)) s (clojure.string/replace s #"[ \t]+\z" "")))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def <ASSOC-LAST> (atom {}))
 (def &INPUT (atom 1))
@@ -594,9 +594,9 @@
                 (if
                     (zero? (long @&INPUT))
                     ε
-                    (let [line (try (.readLine (stdin-reader)) (catch Exception _ nil)) v (when-not (nil? line) (input-record line))] (when (some? v) (swap! <ASSOC-LAST> assoc 'INPUT v)) v))
+                    (let [line (try (read-record (stdin-reader)) (catch Exception _ nil)) v (when-not (nil? line) (input-record line))] (when (some? v) (swap! <ASSOC-LAST> assoc 'INPUT v)) v))
             (clojure.core/= sym 'TERMINAL)
-                (let [line (try (.readLine (terminal-reader)) (catch Exception _ nil)) v (when-not (nil? line) (input-record line))] (when (some? v) (swap! <ASSOC-LAST> assoc 'TERMINAL v)) v)
+                (let [line (try (read-record (terminal-reader)) (catch Exception _ nil)) v (when-not (nil? line) (input-record line))] (when (some? v) (swap! <ASSOC-LAST> assoc 'TERMINAL v)) v)
             (or (clojure.core/= sym 'OUTPUT) (clojure.core/= :output (:type (get @<CHANNELS> sym)))) (get @<ASSOC-LAST> sym ε)
             :else (if-let [v (find @<VARS> sym)] (val v) (if (protected-variables sym) (primitive-pattern sym) ε)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2684,7 +2684,7 @@
         (when-some [p (when (pos? i) (nth (k meta) (dec i) nil))] (NAME. (symbol p)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn LOCAL [fname n] (when-let [meta (get @<FDEFS> (str fname))] (when-some [p (nth (:locals meta) (dec (long n)) nil)] (NAME. (symbol p)))))
-(defn READ-LINE! [] (let [line (try (.readLine (stdin-reader)) (catch Exception _ nil))] (if (nil? line) ε (input-record line))))
+(defn READ-LINE! [] (let [line (try (read-record (stdin-reader)) (catch Exception _ nil))] (if (nil? line) ε (input-record line))))
 (defn INPUT [] (READ-LINE!))
 (defn- io-arguments! [unit filename e3 e2] (doseq [[x n] [[filename e3] [unit e2]]] (when-not (symbol? x) (gtstg x n))))
 (defn- null-arg? [x] (or (nil? x) (clojure.core/= "" x)))
