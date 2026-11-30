@@ -2132,7 +2132,13 @@
                     (reduce max -1 (keep (fn [^java.lang.reflect.Method m] (when (clojure.core/= "invoke" (.getName m)) (alength (.getParameterTypes m)))) ms)))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- apply-builtin [f args] (let [n (fixed-arity (class f))] (if (and n (>= n 0) (> (count args) n)) (apply f (take n args)) (apply f args))))
-(defn- dimension [lo hi] (when (> (long lo) (long hi)) (throw (ex-info (error-message 67) {:snobol/error 67}))) [lo hi])
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- dimension
+    [lo hi]
+    (when (try (not (pos? (Math/addExact (Math/subtractExact (long hi) (long lo)) 1))) (catch ArithmeticException _ true)) (throw (ex-info (error-message 67) {:snobol/error 67})))
+    [lo hi])
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- array-too-large [] (throw (ex-info (error-message 68) {:snobol/error 68})))
 (defn- array-bound [x err] (let [n (num x)] (cond (integer? n) (long n) (and (double? n) (not (Double/isNaN n))) (long n) :else (throw (ex-info (error-message err) {:snobol/error err})))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- parse-array-proto
@@ -2141,13 +2147,23 @@
           proto (if (and (instance? NAME proto) (symbol? (.n ^NAME proto))) (str (.n ^NAME proto)) proto)
           whole (when (or (number? proto) (string? proto)) (let [n (num proto)] (when (or (integer? n) (and (double? n) (not (Double/isNaN n)))) (long n))))]
         (cond
-            whole [[(dimension 1 whole)] (str whole)]
+            whole (do (dimension 1 whole) (when (> (clojure.core/+ 3 (long whole)) 2097152) (array-too-large)) [[[1 whole]] (str whole)])
             (not (string? proto)) (throw (ex-info (error-message 64) {:snobol/error 64}))
             :else
-                [(mapv
-                     (fn [part] (if-some [i (clojure.string/index-of part ":")] (dimension (array-bound (subs part 0 i) 65) (array-bound (subs part (inc i)) 66)) (dimension 1 (array-bound part 66))))
-                     (clojure.string/split proto #"," -1))
-                    proto])))
+                (let [dims
+                          (reduce
+                              (fn
+                                  [[ds nel] part]
+                                  (let [[lo hi :as d]
+                                            (if-some [i (clojure.string/index-of part ":")]
+                                                (dimension (array-bound (subs part 0 i) 65) (array-bound (subs part (inc i)) 66))
+                                                (dimension 1 (array-bound part 66)))]
+                                      [(conj ds d) (try (Math/multiplyExact (long nel) (inc (clojure.core/- (long hi) (long lo)))) (catch ArithmeticException _ (array-too-large)))]))
+                              [[] 1]
+                              (clojure.string/split proto #"," -1))
+                      [ds nel] dims]
+                    (when (> (long nel) (clojure.core/- 2097146 (clojure.core/* 2 (count ds)))) (array-too-large))
+                    [ds proto]))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn ARRAY ([proto] (ARRAY proto ε)) ([proto dflt] (let [[dims text] (parse-array-proto proto)] (assoc (->SnobolArray dims dflt (atom {})) :proto text :serial (next-serial!)))))
 (defn- real-error [code msg] (throw (ex-info (or (error-message code) msg) {:snobol/error code})))
