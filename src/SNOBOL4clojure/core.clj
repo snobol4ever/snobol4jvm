@@ -2896,7 +2896,10 @@
                         (flush)
                         (let [p (-> (ProcessBuilder. ^java.util.List ["/bin/bash" "-c" a]) (.inheritIO) (.start)) code (long (.waitFor p))]
                             (throw (ex-info "exit" {:snobol/signal :exit :snobol/rc code}))))
-                (and (integer? n) (clojure.core/= -3 n)) (throw (ex-info "exit" {:snobol/signal :exit :snobol/rc 0}))
+                (and (integer? n) (<= -4 n -1))
+                    (let [f (.getAbsoluteFile (java.io.File. (let [t (if (some? b) (sstr b) "")] (if (clojure.core/= "" t) "a.spx" t)))) d (.getParentFile f)]
+                        (when-not (and d (.isDirectory d) (.canWrite d) (not (.isDirectory f)) (or (not (.exists f)) (.canWrite f))) (throw (ex-info (error-message 106) {:snobol/error 106})))
+                        (if (clojure.core/= -4 n) ε (throw (ex-info "exit" {:snobol/signal :exit :snobol/rc 0}))))
                 :else (throw (ex-info (error-message 105) {:snobol/error 105}))))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn source-records [^String s] (string/join "\n" (map (fn [^String l] (if (> (count l) 1024) (subs l 0 1024) l)) (string/split s #"\n" -1))))
