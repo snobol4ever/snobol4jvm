@@ -3120,6 +3120,8 @@
 (def <DIAGNOSTICS> (atom []))
 (def <CARD-LISTING> (atom false))
 (def <CARD-NOEXEC> (atom false))
+(def <CARD-ERRORS> (atom false))
+(def <ERRORS-AT> (atom []))
 (def <SOURCE> (atom nil))
 (defn- comment? [cmd] (re-find #"^\*" cmd))
 (defn- control? [cmd] (re-find #"^\-" cmd))
@@ -3179,6 +3181,8 @@
                                                         "NOLI" (reset! <CARD-LISTING> false)
                                                         "NOEX" (reset! <CARD-NOEXEC> true)
                                                         "EXEC" (reset! <CARD-NOEXEC> false)
+                                                        "ERRO" (reset! <CARD-ERRORS> true)
+                                                        "NOER" (reset! <CARD-ERRORS> false)
                                                         nil)
                                                     (let [j (skip-blanks s e) c (char-at s j)] (when (and c (illegal-card-char? c)) (fail! 230 j)))
                                                     (when-let [j (more e)] (recur j)))))))))))
@@ -3328,7 +3332,6 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (def parse-statement (insta/parser rules :start :stmt :total true))
 (def ^:private compile-system-labels #{:ABORT :CONTINUE :SCONTINUE :RETURN :FRETURN :NRETURN})
-(defn- error-node [info] (list 'ERROR (:line info) (:column info) (:text info)))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn CODE!
     ([S] (CODE! S ["."]))
@@ -3345,6 +3348,8 @@
               _ (reset! <DIAGNOSTICS> (:diagnostics (meta raw-stmts)))
               _ (reset! <CARD-LISTING> false)
               _ (reset! <CARD-NOEXEC> false)
+              _ (reset! <CARD-ERRORS> false)
+              _ (reset! <ERRORS-AT> [])
               _ (reset! <SOURCE> {:text expanded :stmts raw-stmts :cards cards :tail (max 0 (dec (count (re-find #"\n*\z" (str S)))))})]
             (let [
                   src-lines (string/split (str expanded) #"\n")
@@ -3372,6 +3377,7 @@
                                         NO CODES NOS LABELS blanks before
                                         (do
                                             (when-let [[n c] (card-error command)] (swap! <DIAGNOSTICS> conj [pline n c NO]))
+                                            (swap! <ERRORS-AT> conj [pline @<CARD-ERRORS>])
                                             (case-card fold command)
                                             (when-let [q (and (re-find #"^-INCLUDE\s+['\"]" command) (re-find #"['\"]" command))]
                                                 (swap! <DIAGNOSTICS> conj [pline 285 (inc (long (string/index-of command q))) NO]))
@@ -3447,7 +3453,7 @@
                                                             (recur
                                                                 (rest stmts)
                                                                 (inc NO)
-                                                                (assoc CODES NO (error-node code))
+                                                                (assoc CODES (if (and lkey (not dup?)) lkey NO) compile-error)
                                                                 (if (and lkey (not dup?)) (assoc NOS lkey NO) NOS)
                                                                 (if (and lkey (not dup?)) (assoc LABELS NO lkey) LABELS)
                                                                 blanks
@@ -3473,7 +3479,7 @@
                                                                       (swap! <DIAGNOSTICS> conj [(if (clojure.core/= 217 ferr) pline last-line) ferr nil NO])))
                                                           body (if ferr body (freeze body))
                                                           key (if (and label (not dup?)) label NO)
-                                                          code (if bare? dropped (reduce #(conj %1 %2) [] [body goto]))
+                                                          code (cond ferr compile-error bare? dropped :else (reduce #(conj %1 %2) [] [body goto]))
                                                           nos (if (keyword? key) (assoc NOS key NO) NOS)
                                                           labels (if (keyword? key) (assoc LABELS NO key) LABELS)
                                                           codes (assoc CODES key code)]
@@ -4822,7 +4828,7 @@
                                       (cond
                                           (:crash @<SOURCE>) 139
                                           (and (nil? (@<STNO> :END)) (nil? (@<STNO> :end))) (do (binding [*out* *err*] (println "No END statement found in source file(s).") (flush)) 1)
-                                          (seq @<DIAGNOSTICS>) 231
+                                          (some (fn [[l]] (not (second (last (filter #(< (long (first %)) (long l)) @<ERRORS-AT>))))) @<DIAGNOSTICS>) 231
                                           @<CARD-NOEXEC> 231
                                           :else
                                               (do
