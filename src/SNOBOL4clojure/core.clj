@@ -3078,7 +3078,7 @@
                                       s (trimr (str cur))
                                       next-i (inc i)
                                       next-ch (when (< next-i n) (.charAt chars next-i))
-                                      cont? (and next-ch (or (clojure.core/= next-ch \+) (clojure.core/= next-ch \.)))]
+                                      cont? (and next-ch (or (clojure.core/= next-ch \+) (clojure.core/= next-ch \.)) (not (re-find #"^END(?:[ \t]|\z)" s)))]
                                     (if
                                         (seq s)
                                         (cond
