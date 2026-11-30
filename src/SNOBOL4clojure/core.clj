@@ -1243,6 +1243,8 @@
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- label-name [tgt] (when (or (keyword? tgt) (string? tgt) (symbol? tgt)) (name tgt)))
 (def <ERRSERIAL> (atom 0))
+(def <POS> (atom {}))
+(def <STMT-LINE> (atom 0))
 (def <ERRFT> (atom 0))
 (defn- fatal-error [n] (let [msg (error-message n)] (if (< (long (swap! <ERRFT> inc)) 3) (ex-info msg {:snobol/error n}) (ex-info msg {:snobol/error n :snobol/abort true}))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -1294,8 +1296,6 @@
 (def &LASTFILE (atom ε))
 (def &FILE (atom ε))
 (def &LASTLINE (atom 0))
-(def <POS> (atom {}))
-(def <STMT-LINE> (atom 0))
 (def <DISPNO> (atom {}))
 (def &STLIMIT (atom 2147483647))
 (defn stcount-traced? [] (boolean (@registry (reg-key "STCOUNT" :keyword))))
@@ -1367,7 +1367,7 @@
                         (clojure.core/= nm "CONTINUE")
                             (if
                                 (and err (clojure.core/= (:snobol/serial (ex-data (:ex err))) @<ERRSERIAL>))
-                                (let [g2 (:goto err) f2 (when (map? g2) (or (:G g2) (:F g2)))]
+                                (let [g2 (:goto err) f2 (when (map? g2) (or (:G g2) (:F g2))) _ (when-some [[_ l] (get @<POS> (first (:at err)))] (reset! <STMT-LINE> l))]
                                     (if
                                         (and (:in-goto err) f2 (not (keyword? f2)))
                                         (throw (let [e (fatal-error 332)] (ex-info (ex-message e) (assoc (ex-data e) ::continued err))))

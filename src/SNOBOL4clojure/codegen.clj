@@ -315,7 +315,7 @@
             (= nm "CONTINUE")
                 (if
                     (current-error? err)
-                    (let [g (:goto err) f (when (map? g) (or (:G g) (:F g)))]
+                    (let [g (:goto err) f (when (map? g) (or (:G g) (:F g))) _ (when-some [[_ l] (get @<POS> (pc-of (:at err)))] (reset! <STMT-LINE> l))]
                         (if
                             (and (:in-goto err) f (not (keyword? f)))
                             (throw (let [e (fatal-error 332)] (ex-info (ex-message e) (assoc (ex-data e) :SNOBOL4clojure.core/continued err))))
