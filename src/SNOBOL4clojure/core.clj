@@ -2736,7 +2736,7 @@
           meta (get @<FDEFS> (name-string fname))
           _ (when-not meta (throw (ex-info t1 {:snobol/error e1})))
           i (let [v (num n)] (if (and (number? v) (not (and (double? v) (Double/isNaN v)))) (long v) (throw (ex-info t2 {:snobol/error e2}))))]
-        (when-some [p (when (pos? i) (nth (k meta) (dec i) nil))] (NAME. (symbol p)))))
+        (when-some [p (when (<= 1 i (count (k meta))) (nth (k meta) (dec i)))] (NAME. (symbol p)))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn LOCAL [fname n] (when-let [meta (get @<FDEFS> (str fname))] (when-some [p (nth (:locals meta) (dec (long n)) nil)] (NAME. (symbol p)))))
 (defn READ-LINE! [] (let [line (try (read-record (stdin-reader)) (catch Exception _ nil))] (if (nil? line) ε (input-record line))))
