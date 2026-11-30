@@ -1093,7 +1093,7 @@
                     (case action
                         :proceed
                             (let [[Σ Δ _ _ Π] ζ [σ δ] (LIT$ Σ Δ (cond (string? Π) Π (seq? Π) (str (second Π)) :else (sstr Π)))] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) Ω) (recur :fail (ζ↑ ζ Σ Δ) Ω))))
-                SUCCEED! (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) Ω))
+                SUCCEED! (let [[Σ Δ] ζ] (recur :succeed (ζ↑ ζ Σ Δ) (🡥 Ω ζ)))
                 FAIL! (let [[Σ Δ] ζ] (recur :fail (ζ↑ ζ Σ Δ) Ω))
                 (ANY$ NOTANY$ SPAN$ NSPAN$ BREAK$ BREAKX$ POS# RPOS# LEN# TAB# RTAB# BOL# EOL#)
                     (case action :proceed (let [[Σ Δ _ _ Π] ζ [σ δ] ((prim-fns λ) Σ Δ (second Π))] (if (>= δ 0) (recur :succeed (ζ↑ ζ σ δ) Ω) (recur :fail (ζ↑ ζ Σ Δ) Ω))))
