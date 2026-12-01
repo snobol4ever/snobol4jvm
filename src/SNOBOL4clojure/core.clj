@@ -471,6 +471,7 @@
                                 (try (.close ^java.io.BufferedReader (:reader ch)) (catch Exception _ nil))
                                 (swap! <CHANNELS> assoc (:var ch) ch' (:unit ch) ch')
                                 to)))
+                (:std ch) (do (drain! ch) 0)
                 (:stream ch) (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (drain! ch) (let [to (target (.position fc) (.size fc))] (.position fc (long to)) to))
                 (and (zero? off) (clojure.core/= 1 wh)) (if-let [at (:at ch)] @at 0)
                 :else (fail 296)))))
@@ -2375,6 +2376,7 @@
                         (try (.close ^java.io.BufferedReader (:reader ch)) (catch Exception _ nil))
                         (swap! <CHANNELS> assoc (:var ch) ch' (:unit ch) ch')
                         ε)
+                (:std ch) (do (drain! ch) ε)
                 (:stream ch) (let [fc (.getChannel ^java.io.FileOutputStream (:stream ch))] (drain! ch) (.position fc (long (back (.position fc)))) ε)
                 :else (fail 318 "backspace file does not permit backspace")))))
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -2872,6 +2874,16 @@
 (defn- channel-variable [name-arg] (cond (symbol? name-arg) name-arg (instance? NAME name-arg) (symbol (str (.n ^NAME name-arg))) :else (symbol (str name-arg))))
 (defn OUTPUT [] ε)
 ;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+(defn- err-stream
+    []
+    (let [^java.io.Writer e *err*]
+        (proxy
+            [java.io.OutputStream]
+            []
+            (write ([b] (if (bytes? b) (.write e (String. ^bytes b "ISO-8859-1")) (.write e (int b)))) ([b off len] (.write e (String. ^bytes b (int off) (int len) "ISO-8859-1"))))
+            (flush [] (.flush e))
+            (close [] (.flush e)))))
+;-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 (defn- spill!
     [^java.io.OutputStream out ^java.io.ByteArrayOutputStream pending]
     (let [n (.size pending)]
@@ -2896,7 +2908,11 @@
           {nm :name opts :opts blank-in-name :bad} (file-spec (or filename ""))
           file-str (when-not (clojure.string/blank? nm) nm)
           _ (when blank-in-name (bad))
-          out (when (and file-str (not shared) (not (clojure.string/starts-with? file-str "|"))) (try (java.io.FileOutputStream. (channel-file file-str) (contains? opts \a)) (catch Exception _ nil)))
+          std (and (not shared) (clojure.core/= "-" file-str))
+          out
+              (cond
+                  std (err-stream)
+                  (and file-str (not shared) (not (clojure.string/starts-with? file-str "|"))) (try (java.io.FileOutputStream. (channel-file file-str) (contains? opts \a)) (catch Exception _ nil)))
           pending (when out (java.io.ByteArrayOutputStream. 1024))
           wtr
               (cond
@@ -2910,7 +2926,12 @@
         (cond
             shared (do (swap! <CHANNELS> assoc var-sym shared) ε)
             wtr
-                (let [ch (cond-> {:type :output :unit unit :var var-sym :writer wtr :file file-str} out (assoc :stream out :pending pending) (or (get opts \r) (get opts \c)) (assoc :raw true))]
+                (let [ch
+                          (cond->
+                              {:type :output :unit unit :var var-sym :writer wtr :file file-str}
+                              out (assoc :stream out :pending pending)
+                              std (assoc :std true)
+                              (or (get opts \r) (get opts \c)) (assoc :raw true))]
                     (swap! <CHANNELS> assoc var-sym ch)
                     (swap! <CHANNELS> assoc unit ch)
                     ε))))
