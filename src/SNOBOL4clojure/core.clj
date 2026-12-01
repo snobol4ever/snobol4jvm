@@ -3944,7 +3944,7 @@
             SORT (apply-builtin SORT args)
             RSORT (apply-builtin RSORT args)
             DATA (DATA (first args))
-            DATATYPE (DATATYPE (first args))
+            DATATYPE (DATATYPE (if (seq args) (first args) ε))
             CHAR (CHAR (first args))
             ORD (when (seq args) (ORD (first args)))
             SUBSTR (SUBSTR (first args) (second args) (nth args 2 ""))
